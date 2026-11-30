@@ -71,12 +71,15 @@ The login lasts about a year. The add-on never sees your password, only the logi
 
 ## Kodi TV
 
-*Settings → TV menu → Show in the TV menu* (Off → On) installs IPTV Simple if needed and adds a
-*Simple GO* source to Kodi's TV menu; switching it back off removes that source again. The guide
-covers the days Kodi's own guide shows (*Settings → PVR & Live TV → Guide*), and the add-on refreshes
-it in the background: on its schedule (*Refresh*), and right after you change something that affects
-it. IPTV Simple reads the new files within an hour; *Settings → PVR & Live TV → Guide → Clear data*
-shows them at once.
+*Settings → TV menu → Show in the TV menu* (Off → On) puts the channels and the guide into Kodi's TV
+as a *Simple GO* add-on configuration of IPTV Simple Client. Kodi first offers to install or enable
+IPTV Simple Client if needed; the add-on then adds the configuration, disabled, and opens IPTV Simple
+Client's add-on configurations, where you enable it and Kodi starts it, with no restart. Switching it
+back off opens them again, to remove it there. The guide covers the days Kodi's own guide shows
+(*Settings → PVR & Live TV → Guide*), and the add-on refreshes it in the background: on its schedule
+(*Refresh*), and right after you change something that affects it. IPTV Simple Client reads the new
+files at its next refresh of the configuration (hourly to start with, changeable there);
+*Settings → PVR & Live TV → Guide → Clear data* shows them at once.
 
 ## Devices
 

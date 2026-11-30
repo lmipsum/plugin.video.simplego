@@ -201,6 +201,16 @@ def test_the_guide_without_category_colours_has_a_mapping_of_its_own():
     assert "<genre " not in iptvfiles.genre_map(colours=False) and "<genre " in iptvfiles.genre_map()
 
 
+def test_the_colours_switch_rewrites_the_genre_mapping_even_with_the_guide_unchanged(tmp_path):
+    # IPTV Simple reads the mapping again at its next refresh; instances made before 0.8.158 read the plain one.
+    iptvfiles.export(_client(), CHANNELS[:1], str(tmp_path), plugin_url)
+    stats = {}
+    iptvfiles.export(_client(), CHANNELS[:1], str(tmp_path), plugin_url, stats=stats, colours=False)
+    assert stats["unchanged"]
+    for name in (iptvfiles.GENRE_MAP, iptvfiles.GENRE_MAP_PLAIN):
+        assert (tmp_path / "iptv" / name).read_text(encoding="utf-8") == iptvfiles.genre_map(colours=False)
+
+
 @pytest.mark.parametrize(
     ("channel_genre", "names", "categories"),
     [
