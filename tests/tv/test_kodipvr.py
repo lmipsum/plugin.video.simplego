@@ -40,53 +40,109 @@ def test_an_export_already_run_for_the_settings_is_not_asked_for_again(kodi):
     assert not kodipvr.wants_export(("old",), ("old",))
 
 
-def test_switching_the_tv_menu_off_removes_only_ours(kodi):
+IPTV_SIMPLE_ON = "System.AddonIsEnabled(pvr.iptvsimple)"
+
+
+def _our_files(kodi):
+    """Write our exported files and the cast, as an export leaves them; return their folder."""
     import xbmcvfs
 
     from resources.lib.tv import iptvfiles
+
+    out = kodiutil.ensure_dir(xbmcvfs.translatePath(kodipvr.PVR_DIR))
+    for name in iptvfiles.OUTPUT_FILES + (iptvfiles.STATE, iptvfiles.KEYS, "info.json"):
+        open(os.path.join(out, name), "w").close()
+    return out
+
+
+def _instances(kodi, ours_enabled):
+    """Write someone else's IPTV Simple instance and ours beside it; return (ours, other).
+
+    :param ours_enabled: whether ours is enabled; None writes no instance of ours
+    """
     from resources.lib.tv import iptvsimple
 
     profile = kodiutil.ensure_dir(kodipvr.iptv_profile())
-    ours = iptvsimple.instance_file(profile, kodipvr.PVR_M3U)
-    with open(ours, "w", encoding="utf-8") as f:
-        f.write('<settings><setting id="m3uPath">%s</setting></settings>' % kodipvr.PVR_M3U)
-    other = os.path.join(profile, "instance-settings-99.xml")
+    other = os.path.join(profile, "instance-settings-1.xml")
     with open(other, "w", encoding="utf-8") as f:
         f.write('<settings><setting id="m3uPath">http://other</setting></settings>')
-    out = kodiutil.ensure_dir(xbmcvfs.translatePath(kodipvr.PVR_DIR))
-    exported = (iptvfiles.PLAYLIST, iptvfiles.GUIDE, iptvfiles.GENRE_MAP, iptvfiles.GENRE_MAP_PLAIN)
-    exported += (iptvfiles.STATE, iptvfiles.KEYS)
-    for name in exported + ("info.json",):
-        open(os.path.join(out, name), "w").close()
+    if ours_enabled is None:
+        return None, other
+    ours = iptvsimple.create_instance(profile, kodipvr.PVR_M3U, kodipvr.PVR_EPG)
+    if ours_enabled:
+        with open(ours, encoding="utf-8") as f:
+            text = f.read().replace('"kodi_addon_instance_enabled">false', '"kodi_addon_instance_enabled">true')
+        with open(ours, "w", encoding="utf-8") as f:
+            f.write(text)
+    return ours, other
+
+
+def test_iptv_simple_is_installed_or_enabled_by_kodi_itself(kodi):
+    kodipvr.ensure_iptv_simple()
+    assert ("InstallAddon(pvr.iptvsimple)", "builtin") in kodi.LOG
+
+    kodi.CONDITIONS["System.HasAddon(pvr.iptvsimple)"] = True  # Installed, but disabled.
+    kodipvr.ensure_iptv_simple()
+    assert ("EnableAddon(pvr.iptvsimple)", "builtin") in kodi.LOG
+
+    del kodi.LOG[:]
+    kodi.CONDITIONS[IPTV_SIMPLE_ON] = True
+    kodipvr.ensure_iptv_simple()
+    assert kodi.LOG == []  # On already, so Kodi asks nothing.
+
+
+def test_our_source_runs_only_with_iptv_simple_on_and_our_instance_enabled(kodi):
+    _instances(kodi, ours_enabled=True)
+    assert not kodipvr.is_our_source_running()  # IPTV Simple is off.
+    kodi.CONDITIONS[IPTV_SIMPLE_ON] = True
+    assert kodipvr.is_our_source_running()
+
+
+def test_adding_our_source_writes_it_disabled_and_never_rewrites_one_there(kodi, monkeypatch):
+    from resources.lib.tv import iptvsimple
+
+    monkeypatch.setattr(kodipvr, "export", lambda client, progress=None: (12, 3400))
+    _, other = _instances(kodi, ours_enabled=None)
+    assert kodipvr.add_our_source(object(), None) == (12, 3400)
+    ours = kodipvr.find_our_instance()
+    assert ours != other and not iptvsimple.is_enabled(ours)
+
+    with open(ours, "a", encoding="utf-8") as f:
+        f.write("<!-- the user's -->")
+    with open(ours, encoding="utf-8") as f:
+        before = f.read()
+    kodipvr.add_our_source(object(), None)
+    with open(ours, encoding="utf-8") as f:
+        assert f.read() == before
+
+
+def test_removing_our_source_takes_only_ours_and_keeps_the_cast(kodi):
+    ours, other = _instances(kodi, ours_enabled=False)
+    out = _our_files(kodi)
     kodi.SETTINGS.update(pvr_enabled=True, pvr_last="yesterday")
-    kodipvr.switch_off()
+    kodipvr.remove_our_source()
     assert not os.path.exists(ours) and os.path.exists(other)
-    assert sorted(os.listdir(out)) == ["info.json"]  # the cast stays: the plugin's lists use it too
+    assert sorted(os.listdir(out)) == ["info.json"]  # The plugin's lists use the cast too.
     assert kodi.SETTINGS["pvr_enabled"] is False and kodi.SETTINGS["pvr_last"] == ""
 
 
-def test_a_cancelled_switch_on_leaves_the_tv_menu_off(kodi, monkeypatch):
+def test_a_cancelled_export_leaves_the_tv_menu_off_and_adds_nothing(kodi, monkeypatch):
     from resources.lib.tv import iptvfiles
 
-    monkeypatch.setattr(kodipvr, "install_iptv_simple", lambda: True)
-    monkeypatch.setattr(kodipvr, "update_instance", lambda profile, create=False: False)
-
-    def cancelled(client, restart=True, progress=None):
-        assert kodi.SETTINGS["pvr_enabled"] is True  # on while it exports: the export is the one for these settings
+    def cancelled(client, progress=None):
+        assert kodi.SETTINGS["pvr_enabled"] is True  # On while it exports, so the export is the one for these settings.
         raise iptvfiles.Cancelled()
 
     monkeypatch.setattr(kodipvr, "export", cancelled)
     with pytest.raises(iptvfiles.Cancelled):
-        kodipvr.switch_on(object(), None)
-    assert kodi.SETTINGS["pvr_enabled"] is False
-    monkeypatch.setattr(kodipvr, "install_iptv_simple", lambda: False)
-    assert kodipvr.switch_on(object(), None) is None
+        kodipvr.add_our_source(object(), None)
+    assert kodi.SETTINGS["pvr_enabled"] is False and kodipvr.find_our_instance() is None
 
 
 def test_an_export_counts_for_its_settings_from_its_start(kodi, monkeypatch):
     seen = []
 
-    def running(client, restart, report, pause):
+    def running(client, report, pause):
         seen.append(kodi.PROPERTIES.get(kodipvr.EXPORTED_PROPERTY))
         raise RuntimeError("network down")
 

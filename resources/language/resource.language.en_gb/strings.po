@@ -43,15 +43,11 @@ msgid "Log out? This device is also removed from the account's devices, freeing 
 msgstr ""
 
 msgctxt "#30031"
-msgid "IPTV Simple Client could not be installed."
+msgid "IPTV Simple Client is not installed or not enabled."
 msgstr ""
 
 msgctxt "#30032"
 msgid "Downloading channel list and guide..."
-msgstr ""
-
-msgctxt "#30033"
-msgid "The “Simple GO” source shows in the TV menu after Kodi restarts (%d channels, %d programmes exported)."
 msgstr ""
 
 msgctxt "#30027"
@@ -187,7 +183,7 @@ msgid "This programme is not available in the archive."
 msgstr ""
 
 msgctxt "#30144"
-msgid "%d channels, %d programmes exported. IPTV Simple takes them at its next read of the \"Simple GO\" source (hourly unless set otherwise there), or when Kodi restarts."
+msgid "%d channels, %d programmes exported. IPTV Simple Client takes them at its next refresh of the \"Simple GO\" configuration."
 msgstr ""
 
 msgctxt "#30148"
@@ -383,19 +379,11 @@ msgid "Show in the TV menu – switch off…"
 msgstr ""
 
 msgctxt "#30208"
-msgid "The channels and the guide appear in Kodi's TV menu. For this IPTV Simple is installed, a Simple GO source is added to its settings (switching off removes it), and the guide is downloaded. Continue?"
+msgid "Add the channels and the guide to Kodi's TV? In IPTV Simple Client's configurations that open, enable \"Simple GO\"."
 msgstr ""
 
 msgctxt "#30209"
-msgid "The Simple GO source leaves Kodi's TV menu, with its playlist and guide files. IPTV Simple itself and your other sources stay. Continue?"
-msgstr ""
-
-msgctxt "#30210"
-msgid "The “Simple GO” source leaves the TV menu after Kodi restarts."
-msgstr ""
-
-msgctxt "#30211"
-msgid "Taking the Simple GO source out of the TV menu…"
+msgid "Remove the channels and the guide from Kodi's TV? In IPTV Simple Client's configurations that open, remove \"Simple GO\"."
 msgstr ""
 
 msgctxt "#30212"
@@ -423,7 +411,7 @@ msgid "Category colours"
 msgstr ""
 
 msgctxt "#30218"
-msgid "The guide's category colours in the channel list and in Kodi's TV guide."
+msgid "Show the guide's category colours in the channel list and in Kodi's TV guide. Kodi's TV guide shows the change at IPTV Simple Client's next refresh."
 msgstr ""
 
 msgctxt "#30219"
@@ -449,7 +437,7 @@ msgid "Off"
 msgstr ""
 
 msgctxt "#30227"
-msgid "The channels and the guide in Kodi's TV menu, as a separate IPTV Simple source."
+msgid "Add the channels and the guide to Kodi's TV as an IPTV Simple Client configuration, or remove them."
 msgstr ""
 
 msgctxt "#30228"
@@ -504,10 +492,6 @@ msgctxt "#30242"
 msgid "Other"
 msgstr ""
 
-msgctxt "#30243"
-msgid "Kodi's TV menu shows the change after Kodi restarts."
-msgstr ""
-
 msgctxt "#30244"
 msgid "Simple GO – login"
 msgstr ""
@@ -558,14 +542,6 @@ msgstr ""
 
 msgctxt "#30256"
 msgid "This holds no login data. Copy the web address of the page shown after logging in, from the address bar."
-msgstr ""
-
-msgctxt "#30257"
-msgid "Quit now? Then start Kodi again."
-msgstr ""
-
-msgctxt "#30258"
-msgid "Restart now?"
 msgstr ""
 
 msgctxt "#30259"

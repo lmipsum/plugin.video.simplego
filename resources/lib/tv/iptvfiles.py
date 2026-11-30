@@ -36,9 +36,10 @@ class Cancelled(Exception):
     """Raised by an export's progress callback to stop it; the previous files stay."""
 
 
+# Its content follows the "colours" setting: IPTV Simple reads it again at each refresh of the
+# source, so a switch shows with no restart (it does not read a changed instance file).
 GENRE_MAP = "genres.xml"
-# Without mappings, for the "colours" setting off: a separate file, so switching changes
-# genresPath and IPTV Simple restarts to read it.
+# Instances made before 0.8.158 point at this one; it gets the same content.
 GENRE_MAP_PLAIN = "genres-plain.xml"
 # The files IPTV Simple reads.
 OUTPUT_FILES = (GUIDE, PLAYLIST, GENRE_MAP, GENRE_MAP_PLAIN)
@@ -53,6 +54,11 @@ def genre_map(colours=True):
     genres = guidedata.DVB_GENRES.items() if colours else ()
     rows = "".join('  <genre genreId="0x%02X">%s</genre>\n' % (dvb, escape(text)) for text, dvb in genres)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<genres>\n  <name>Simple GO</name>\n%s</genres>\n' % rows
+
+
+def _write_genre_maps(out, colours):
+    for name in (GENRE_MAP, GENRE_MAP_PLAIN):
+        atomicfile.write(os.path.join(out, name), genre_map(colours))
 
 
 def epg_id(channel):
@@ -98,6 +104,7 @@ def export(
     progress=None,
     stats=None,
     pause=None,
+    colours=True,
 ):
     """Write the playlist and guide.
 
@@ -109,6 +116,7 @@ def export(
     :param stats: a dict filled with each stage's duration and fetch counts
     :param pause: pause() is called before each block and info page, from any of the export's threads;
         it may wait (see util.pluginbusy)
+    :param colours: the genre mapping (see genre_map); written even when nothing else changed
     :return: (channel count, programme count)
     """
     out = os.path.join(profile_dir, OUT_DIR)
@@ -146,6 +154,8 @@ def export(
     key = _digest([channels, keys, plugin_url(action="play", id="", media="")])
     last = _read_state(out)
     if last.get("key") == key and all(os.path.exists(os.path.join(out, name)) for name in OUTPUT_FILES):
+        # A "colours" switch changes only the genre mapping, so it is written even then.
+        _write_genre_maps(out, colours)
         stats.update(write=time.monotonic() - started, unchanged=True)
         return len(channels), last["programmes"]
     count = 0
@@ -166,8 +176,7 @@ def export(
         stats["rendered"] = guide.rendered
         report("compress")
     atomicfile.write(os.path.join(out, PLAYLIST), _playlist(channels, plugin_url))
-    atomicfile.write(os.path.join(out, GENRE_MAP), genre_map())
-    atomicfile.write(os.path.join(out, GENRE_MAP_PLAIN), genre_map(colours=False))
+    _write_genre_maps(out, colours)
     atomicfile.write(os.path.join(out, STATE), json.dumps({"key": key, "programmes": count}))
     stats["write"] = time.monotonic() - started
     return len(channels), count
