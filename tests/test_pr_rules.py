@@ -15,8 +15,8 @@ DIFF = """--- a/x.py
 """
 
 
-def check(title="feat: rows say when they expire", body="Closes #4", diff=DIFF, open_issues=(4, 21), base="dev"):
-    return rules.broken(base, "build/x", title, body, diff, list(open_issues))
+def check(title="feat: rows say when they expire", body="Closes #4", diff=DIFF, open_issues=(4, 21), base="dev", author="a-user"):
+    return rules.broken(base, "build/x", title, body, diff, list(open_issues), author)
 
 
 def test_a_typed_pull_request_closing_its_issue_passes():
@@ -30,6 +30,16 @@ def test_one_closing_no_issue_or_a_closed_one_fails():
         "TODO(#4) is taken out, but #4 is not closed by it",
     ]
     assert check(body="Closes #4, closes #5") == ["#5 is not an open issue"]
+
+
+def test_dependabots_updates_need_no_issue_to_close_but_the_other_rules_hold():
+    update = "build(deps-dev): bump ruff from 0.17.4 to 0.17.6"
+    assert check(title=update, body="Bumps ruff.", diff="", author="dependabot[bot]") == []
+    assert check(title="bump ruff", body="Bumps ruff.", diff="", author="dependabot[bot]") == [
+        'the title is not a typed subject ("fix: ...", "feat: ..."): bump ruff'
+    ]
+    # A user's pull request still has to close one.
+    assert check(title=update, body="Bumps ruff.", diff="") == ['the body closes no issue ("Closes #N")']
 
 
 def test_a_todo_taken_out_must_be_closed():
