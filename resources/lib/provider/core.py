@@ -33,8 +33,8 @@ DEVICE_NAME = "Windows - Chrome"
 # Fallbacks for window.APP_CONSTANTS; they rotate with web-client releases, so the live page wins.
 DEFAULT_CONSTANTS = {
     "BFF_BASE_URL": "https://tv-hu-prod.yo-digital.com/bifrost",
-    "NATCO_KEY": "Tydx7H7fJO6HxgjvJok0ZhVWFmX3om0P",
-    "CMS_CONFIGURATION_API_KEY": "exSJHBiSAN6wAAeqdWLdTUfdTi2PNark",
+    "NATCO_KEY": "Tydx7H7fJO6HxgjvJok0ZhVWFmX3om0P",  # gitleaks:allow (public web-client constant)
+    "CMS_CONFIGURATION_API_KEY": "exSJHBiSAN6wAAeqdWLdTUfdTi2PNark",  # gitleaks:allow (public web-client constant)
     "APP_VERSION": "02.0.1470",
 }
 

@@ -45,7 +45,7 @@ python scripts/device_check.py --device <device-ip>:5555 --background
 
 Never commit tokens, login redirect URLs, account or device identifiers, IP
 addresses or logs that contain them — not even as examples. Use placeholders such
-as `aaaa.bbbb.cccc`. The pre-commit hook and CI refuse anything shaped like a token.
+as `aaaa.bbbb.cccc`. CI refuses anything shaped like a token.
 
 ## Pull requests
 
