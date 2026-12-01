@@ -30,6 +30,7 @@ jobs:
           # From the event, as data: never put into the script itself.
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           BASE: ${{ github.base_ref }}
           HEAD: ${{ github.head_ref }}
         run: |
