@@ -61,7 +61,7 @@ def run(argv, started):
     if result.get("error") == "auth":
         return False  # no (valid) login: the full plugin logs in by QR code, then plays
     if result.get("error") in playmessages.SILENT:
-        xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
+        resolveditem.resolve_nothing(handle)
         return True
     if "error" in result:
         addon = xbmcaddon.Addon()
@@ -74,7 +74,7 @@ def run(argv, started):
             xbmcgui.Dialog().notification(
                 addon.getAddonInfo("name"), (result.get("message") or "")[:120], xbmcgui.NOTIFICATION_ERROR
             )
-        xbmcplugin.setResolvedUrl(handle, False, xbmcgui.ListItem())
+        resolveditem.resolve_nothing(handle)
         return True
     answered = time.time()
     xbmcplugin.setResolvedUrl(handle, True, resolveditem.list_item(result))

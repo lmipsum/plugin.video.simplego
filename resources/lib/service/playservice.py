@@ -68,6 +68,7 @@ class PlayService:
         self._sessions = []  # streamsession.Session, newest last
         self._sleeping = None  # the last stopped stream's proxy (see _sleep)
         self._stopping = False
+        self._monitor = xbmc.Monitor()  # Kodi asking the add-on to stop (see _play_live)
         self._last_restart = 0
         self._token = secrets.token_hex(16)
         self._server = self._player = None  # see start
@@ -251,7 +252,15 @@ class PlayService:
         threading.Thread(target=self._play_live, args=(channel, why), daemon=True).start()
 
     def _play_live(self, channel, why):
-        """Open a live channel's stream and play it; `why` says when, for the log."""
+        """Open a live channel's stream and play it; `why` says when, for the log.
+
+        Not once the service stops or Kodi asks it to: a stream opened then is never closed, and its
+        key reading threads hold Python's exit until Kodi interrupts it (seen 2026-12-02: a return's
+        replay at Kodi's exit, see wakeresume).
+        """
+        if self._stopping or self._monitor.abortRequested():
+            kodiutil.log("live channel %s not played again %s: Kodi is stopping" % (channel["id"], why), xbmc.LOGDEBUG)
+            return
         item = self.play(channel["id"], channel["media_id"])
         if "path" not in item:
             kodiutil.log("playing the live channel again (%s) failed: %s" % (why, item.get("message")), xbmc.LOGWARNING)

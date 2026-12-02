@@ -11,6 +11,7 @@ from resources.lib import provider
 from resources.lib.login import loginstate
 from resources.lib.service import playservice
 from resources.lib.tv import exportprogress
+from resources.lib.tv import iptvfiles
 from resources.lib.tv import kodipvr
 from resources.lib.util import pluginbusy
 
@@ -51,21 +52,31 @@ class _Monitor(xbmc.Monitor):
 def _export(progress):
     """Run one Kodi TV refresh, in its own thread so the playing streams are kept meanwhile.
 
-    Before each guide block and info page it waits for a plugin call on its way (see pluginbusy).
+    Before each guide block and info page it waits for a plugin call on its way (see pluginbusy), and
+    stops once Kodi asks the add-on to stop, which leaves the previous files (see iptvfiles.Cancelled).
 
     :param progress: an exportprogress.BackgroundProgress (shown for a user's change), or a silent exportprogress.Progress
     """
+    monitor = xbmc.Monitor()
+
+    def pause():
+        pluginbusy.wait_while_busy(monitor)
+        if monitor.abortRequested():
+            raise iptvfiles.Cancelled()
+
     result = None
     try:
         client = clientfactory.make_client()
         try:
-            result = kodipvr.export(client, progress=progress, pause=pluginbusy.wait_while_busy)
+            result = kodipvr.export(client, progress=progress, pause=pause)
         except provider.AuthError as e:
             # A refused login: the public guide still keeps Kodi TV going.
             kodiutil.log("login refused (%s), exporting the public guide" % e, xbmc.LOGWARNING)
             client.guest = True
-            result = kodipvr.export(client, progress=progress, pause=pluginbusy.wait_while_busy)
+            result = kodipvr.export(client, progress=progress, pause=pause)
         kodiutil.log("Kodi TV files refreshed: %d channels, %d programmes" % result)
+    except iptvfiles.Cancelled:
+        kodiutil.log("Kodi TV refresh stopped: Kodi asked the add-on to stop")
     except Exception as e:  # noqa: BLE001 - keep the service alive; the next round retries
         kodiutil.log("Kodi TV refresh failed: %s" % e, xbmc.LOGWARNING)
     finally:

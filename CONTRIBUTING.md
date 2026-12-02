@@ -23,6 +23,12 @@ python -m pytest
 python scripts/build_zip.py
 ```
 
+What the Kodi repository's reviewers' bot will say about the zip's content (unzipped into `build/`):
+
+```bash
+kdk addon validate --release nexus build/plugin.video.simplego
+```
+
 On an Android TV device with the add-on installed and logged in (adb connected; in Kodi, debug
 logging and *Allow remote control from applications on this system* on):
 
@@ -33,7 +39,8 @@ python scripts/device_check.py --device <device-ip>:5555 --background
 ## Style
 
 - Follow the existing code: ruff (`ruff check`, `ruff format`) with the settings in `ruff.toml`.
-- Write for Python 3.11, which Kodi 20 and 21 run on Android.
+- Write for Python 3.8: the Kodi repository's checkers take it as the floor on Nexus (ruff checks the syntax,
+  not the standard library, so no `zip(strict=...)` or other 3.9+ names). The tests run on 3.11, as Kodi does on Android.
 - Explain *why* in comments where the platform forces something unusual.
 - Add or update tests for every behaviour change outside Kodi-only code.
 - Write code, comments, commit messages and issues in English.
@@ -45,7 +52,7 @@ python scripts/device_check.py --device <device-ip>:5555 --background
 
 Never commit tokens, login redirect URLs, account or device identifiers, IP
 addresses or logs that contain them — not even as examples. Use placeholders such
-as `aaaa.bbbb.cccc`. The pre-commit hook and CI refuse anything shaped like a token.
+as `aaaa.bbbb.cccc`. CI refuses anything shaped like a token.
 
 ## Pull requests
 
@@ -53,7 +60,9 @@ Open pull requests against the `dev` branch; neither `dev` nor `main` takes a pu
 request into `dev` is squash-merged: its title becomes the commit's subject and its body the message, so
 the *pr-rules* check, required like the tests, refuses one whose title is not a typed subject, whose body
 closes no open issue (`Closes #12`: the issue closes when the commit reaches `main`), that takes out a
-`TODO(#N)` without closing #N, or adds a private IP address.
+`TODO(#N)` without closing #N, or adds a private IP address. Dependabot's updates need no issue to close.
+The *Kodi add-on checker* check fails a pull request that adds a finding of the Kodi repository reviewers'
+bot (`kdk compare` against the base), hints too; what the base already has does not count.
 
 ## Releases
 

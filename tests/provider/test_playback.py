@@ -31,13 +31,13 @@ def _session(body):
     return {"cdns": {"cdn": [{"base_uri": BASE_URI}]}, "manifest_uri": MANIFEST}
 
 
-def _playback(tmp_path, roll=_session, subscribed=None):
-    """A playback on the stream gateway's fake (see AmpHttp), a login and this subscription."""
+def _playback(tmp_path, roll=_session, subscribed=None, fresh=None, auth=None):
+    """A playback on the stream gateway's fake (see AmpHttp), a login and this subscription (`fresh` when fetched now)."""
     state = statefile.State(str(tmp_path / core.STATE_FILE))
     state["device_uuid"] = "u"
     http = AmpHttp(roll)
     api = FakeApi(state, http)
-    return playback.Playback(state, api, FakeAuth(), subscription(subscribed)), http, api
+    return playback.Playback(state, api, auth or FakeAuth(), subscription(subscribed, fresh)), http, api
 
 
 def _window(url):
@@ -66,6 +66,38 @@ def test_play_live_takes_the_servers_refusal_for_not_subscribed(tmp_path):
     plays, _, _ = _playback(tmp_path, roll=lambda body: playback.CODE_NOT_SUBSCRIBED)
     with pytest.raises(provider.errors.NotSubscribedError):
         plays.play_live({"id": "1417", "media_id": "LIVE$530"})
+
+
+class _Readds(FakeAuth):
+    """A login that counts the device's attaching again."""
+
+    def __init__(self):
+        super().__init__()
+        self.readds = 0
+
+    def readd_device(self):
+        self.readds += 1
+        super().readd_device()
+
+
+def test_a_bonus_channel_gone_is_refused_as_not_subscribed_without_attaching_the_device_again(tmp_path):
+    # Seen 2026-12-02: AMC HD left the subscription overnight, the kept list still had it, the
+    # provider refused the roll with "rights server denied authorization".
+    auth = _Readds()
+    plays, http, _ = _playback(tmp_path, roll=lambda body: playback.CODE_RIGHTS_DENIED, subscribed={"11"}, fresh={"7"}, auth=auth)
+    with pytest.raises(provider.errors.NotSubscribedError):
+        plays.play_live(CHANNEL)
+    assert len(http.rolls) == 1 and auth.readds == 0
+
+
+def test_a_refusal_for_a_channel_still_subscribed_attaches_the_device_again_and_plays(tmp_path):
+    answers = [playback.CODE_RIGHTS_DENIED]
+    auth = _Readds()
+    plays, http, _ = _playback(
+        tmp_path, roll=lambda body: answers.pop(0) if answers else _session(body), subscribed={"11"}, fresh={"11"}, auth=auth
+    )
+    assert plays.play_live(CHANNEL)["manifest"]
+    assert len(http.rolls) == 2 and auth.readds == 1
 
 
 def test_a_programme_on_air_restarts_from_its_start(tmp_path):

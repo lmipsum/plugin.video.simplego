@@ -1,7 +1,9 @@
 pytest==9.2.0
 pytest-cov==7.1.0
-ruff==0.17.4
+ruff==0.17.6
 kodi-addon-checker==0.0.36
+# The Kodi repository reviewers' bot runs it on every submission (tests.yml shows its findings first).
+kdk==3.4.0
 # What Kodi 21's repository ships (script.module.certifi): the CA bundle is built on it, so it stays
 # at this version (Dependabot ignores it); clientfactory.DISTRUSTED covers the roots dropped since.
 certifi==2023.5.7

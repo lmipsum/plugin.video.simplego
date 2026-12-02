@@ -29,14 +29,16 @@ def end():
     _home().clearProperty(PROPERTY)
 
 
-def wait_while_busy():
-    """Return once no plugin call is on its way (or its mark has gone stale)."""
+def wait_while_busy(monitor):
+    """Return once no plugin call is on its way (or its mark has gone stale), or Kodi asks the add-on to stop.
+
+    :param monitor: the waiter's xbmc.Monitor, which wakes it when Kodi asks the add-on to stop
+    """
     home = _home()
     while True:
         mark = home.getProperty(PROPERTY)
-        if not mark or time.time() - float(mark) > STALE:
+        if not mark or time.time() - float(mark) > STALE or monitor.waitForAbort(WAIT_STEP):
             return
-        time.sleep(WAIT_STEP)
 
 
 def _home():

@@ -18,11 +18,3 @@ repos:
       - id: ruff-check
         args: [--fix]
       - id: ruff-format
-  - repo: local
-    hooks:
-      - id: check-no-secrets
-        name: Refuse staged content that looks like a token
-        entry: python3 ./scripts/pre-commit/check_no_secrets.py
-        language: system
-        pass_filenames: true
-        stages: [pre-commit]

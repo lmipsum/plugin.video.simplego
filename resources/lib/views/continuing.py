@@ -77,7 +77,7 @@ class ContinueViews:
         year = page.get("year") if page.get("type") == "movie" else None
         label = rows.with_episode(rows.film_title(mark.get("title") or "?", year), mark)
         active = row.state == continuelist.ACTIVE and not row.expired
-        li = xbmcgui.ListItem(label if active else rows.greyed(label))
+        li = xbmcgui.ListItem(label if active else rows.greyed(label), offscreen=True)
         rows.set_art(li, _continue_art(mark))
         _set_continue_info(li.getVideoInfoTag(), row, page, year, programme_cast)
         # An action, as the favourites' pickers: a click opens the picker (see do_continue_pick).
