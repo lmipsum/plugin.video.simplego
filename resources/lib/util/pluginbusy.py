@@ -6,6 +6,7 @@ from 0.3 s to over 6 s on a TV stick. The export waits between its steps while a
 
 import time
 
+import xbmc
 import xbmcgui
 
 from resources.lib.util import kodienv
@@ -30,13 +31,12 @@ def end():
 
 
 def wait_while_busy():
-    """Return once no plugin call is on its way (or its mark has gone stale)."""
-    home = _home()
+    """Return once no plugin call is on its way (or its mark has gone stale), or Kodi asks the add-on to stop."""
+    home, monitor = _home(), xbmc.Monitor()
     while True:
         mark = home.getProperty(PROPERTY)
-        if not mark or time.time() - float(mark) > STALE:
+        if not mark or time.time() - float(mark) > STALE or monitor.waitForAbort(WAIT_STEP):
             return
-        time.sleep(WAIT_STEP)
 
 
 def _home():

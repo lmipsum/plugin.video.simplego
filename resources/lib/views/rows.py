@@ -49,7 +49,7 @@ def panel_logo(url):
 
 def menu_item(label, icon=None):
     """Return a menu row with this icon (one of Kodi's own, e.g. "DefaultFavourites.png")."""
-    li = xbmcgui.ListItem(label)
+    li = xbmcgui.ListItem(label, offscreen=True)
     if icon:
         li.setArt({"icon": icon, "thumb": icon})
     return li

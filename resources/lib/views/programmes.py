@@ -36,17 +36,17 @@ class ProgrammeViews:
         """
         items = self._call.client.watchlist()
         self._call.laps("list")  # timed apart from the pages, for the log
-        kinds = ["series" if item.get("show_type") == "Series" else "program" for item in items]
+        typed_items = [("series" if item.get("show_type") == "Series" else "program", item) for item in items]
         # The provider's list has no plots (its "description" is empty): the info pages have them,
         # fetched in one go with the cast if a cast setting wants it.
         cast_kinds = kodiutil.cast_kinds()
-        keys = [(kind, item["id"]) for kind, item in zip(kinds, items, strict=True) if cast_kinds or not item.get("description")]
+        keys = [(kind, item["id"]) for kind, item in typed_items if cast_kinds or not item.get("description")]
         pages = listing.pages(self._call, keys, full=bool(cast_kinds))
         plots = {key: page.get("plot") or "" for key, page in pages.items()}
         cast = rows.cast_of(pages, cast_kinds)
-        for kind, item in zip(kinds, items, strict=True):
+        for kind, item in typed_items:
             year = guidedata.year(item)
-            li = xbmcgui.ListItem(rows.film_title(item.get("name") or "?", year if kind == "program" else None))
+            li = xbmcgui.ListItem(rows.film_title(item.get("name") or "?", year if kind == "program" else None), offscreen=True)
             picture = item.get("image_url") or ""
             # The row shows its icon (Kodi's own, by type: no thumb, which the row would show instead);
             # the side panel the poster.
@@ -118,7 +118,7 @@ class ProgrammeViews:
             label = season.get("display_name") or season.get("name") or "?"
             if season.get("episodes_count"):
                 label += " %s" % rows.greyed("(%s)" % (_s(30229) % season["episodes_count"]))
-            li = xbmcgui.ListItem(label)
+            li = xbmcgui.ListItem(label, offscreen=True)
             # The row shows its icon (no content type, see below); the side panel the poster.
             icon = "DefaultVideoPlaylists.png"
             rows.set_art(li, {"icon": icon, "poster": poster, "fanart": series.get("poster_image_url")})
@@ -192,7 +192,7 @@ class ProgrammeViews:
                 text = "%s: %s" % (_s(30222), localtime.local_time(coming.airing["start_utc"]))
                 text += " · %s" % coming.channel["name"] if coming.channel.get("name") else ""
             xbmcgui.Dialog().notification(kodiutil.name(), text)
-            xbmcplugin.setResolvedUrl(self._call.handle, False, xbmcgui.ListItem())
+            self._call.decline_play()
             return None
         from resources.lib.views import play
 
@@ -302,7 +302,7 @@ def pick_row(airing, channel, on_now, can_play=True, numbers=None):
         episode.update(season_number=numbers[0], episode_number=numbers[1])
     when = _s(30190) if on_now else localtime.local_time(airing["start_utc"])
     lines = [channel["name"], rows.with_episode(when, episode)] if channel.get("name") else [rows.with_episode(when, episode), ""]
-    li = xbmcgui.ListItem(lines[0] if can_play else rows.greyed(lines[0]))
+    li = xbmcgui.ListItem(lines[0] if can_play else rows.greyed(lines[0]), offscreen=True)
     li.setLabel2(lines[1])
     li.setArt({"icon": channel.get("logo") or "", "thumb": channel.get("logo") or ""})
     return li

@@ -133,12 +133,14 @@ def _export(client, report, pause):
     if not channellist.archive_enabled(client):
         channels = [dict(c, catchup=False) for c in channels]
     stats = {"channels": time.monotonic() - started}
+    past_days, days_ahead = guide_days()
     result = iptvfiles.export(
         client,
         channels,
         kodiutil.PROFILE,
         lambda **kw: base + "?" + urlencode(kw),
-        **dict(zip(("past_days", "days_ahead"), guide_days(), strict=True)),
+        past_days=past_days,
+        days_ahead=days_ahead,
         block_dir=onair.BLOCKS,
         info_types=sorted(kodiutil.cast_kinds()),
         progress=report,

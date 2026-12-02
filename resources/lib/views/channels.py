@@ -139,7 +139,7 @@ class ChannelViews:
 
         Deactivated or outside the subscription: no programme, so nothing of the guide is read for it.
         """
-        li = xbmcgui.ListItem(rows.with_note(rows.greyed(c["name"]), status))
+        li = xbmcgui.ListItem(rows.with_note(rows.greyed(c["name"]), status), offscreen=True)
         rows.set_art(li, {"thumb": rows.panel_logo(c["logo"]), "icon": c["logo"]})
         # The sort keys only, no title: a titled row is "playable" to Kodi, which offers its own Play.
         rows.set_channel_sort_keys(li.getVideoInfoTag(), c, position)
@@ -162,7 +162,7 @@ class ChannelViews:
         :param playing: it is the channel playing: selected, in the skin's own colour for it (no category colour over it)
         """
         colour = guidedata.channel_colour(c) if self._call.colours and not playing else None
-        li = xbmcgui.ListItem(_channel_label(c, prog, following, colour))
+        li = xbmcgui.ListItem(_channel_label(c, prog, following, colour), offscreen=True)
         if playing:  # as Kodi TV's channel list marks the one playing
             li.select(True)
         rows.set_art(li, _channel_art(c, prog))
