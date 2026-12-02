@@ -46,24 +46,64 @@ jobs:
   addon-checker:
     name: Kodi add-on checker
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Room for kodi-addon-checker's capped tries (see its step), the builds and kdk.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # A pull request's base, built by its own build_zip.py: kdk compare tells what the pull request adds.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.base_ref }}
+          path: base
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
       - name: Install
         run: python -m pip install -r requirements-dev.txt
-      - name: Check the release zip's content
+      - name: Build the release zip
         run: |
           python scripts/build_zip.py
           mkdir -p build && cd build
           unzip -q ../dist/*.zip
-          kodi-addon-checker --branch nexus plugin.video.simplego
+      - name: Check the release zip with the Kodi repository's checker
+        # bash -eo pipefail: the tee does not hide the checker's exit code.
+        shell: bash
+        env:
+          # TODO(xbmc/addon-check#287): drop the retry once a release fixes the crash. The checker reads
+          # every branch's add-on list from Kodi's mirrors; a mirror that does not answer hangs it for
+          # minutes, then crashes it with this error.
+          MIRROR_CRASH: "'Repository' object has no attribute 'addons'"
+          ATTEMPTS: 3
+          ATTEMPT_SECONDS: 180
+        run: |
+          cd build
+          for attempt in $(seq "$ATTEMPTS"); do
+            status=0
+            timeout -k 10 "$ATTEMPT_SECONDS" kodi-addon-checker --branch nexus plugin.video.simplego 2>&1 | tee checker.log || status=$?
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+            # 124 and 137: timeout stopped (or killed) a hung try.
+            if [ "$status" -ne 124 ] && [ "$status" -ne 137 ] && ! grep -qF "$MIRROR_CRASH" checker.log; then
+              exit "$status"
+            fi
+            echo "::warning::kodi-addon-checker could not read Kodi's add-on lists (try $attempt of $ATTEMPTS)"
+          done
+          exit 1
       - name: Check the release zip against the Kodi repository reviewers' rules
-        # The reviewers' bot runs kdk on every submission: its errors fail here first, its warnings and
-        # hints show inline on the pull request. Without --index: no download, so no mirror to wait for.
+        # The reviewers' bot runs kdk on every submission: its errors fail here, its warnings and hints
+        # show inline. Without --index: no download, so no mirror to wait for.
         run: kdk addon validate --release nexus --github build/plugin.video.simplego
+      - name: Fail on review findings the pull request adds
+        # As the reviewers' bot counts them: what the base already has does not count, and a finding is
+        # matched by rule, file and subject, so one that only moves lines is not new. Hints count too.
+        if: github.event_name == 'pull_request'
+        run: |
+          (cd base && python scripts/build_zip.py && mkdir -p build && cd build && unzip -q ../dist/*.zip)
+          kdk addon validate --release nexus --exit-zero --json -o base.json base/build/plugin.video.simplego
+          kdk addon validate --release nexus --exit-zero --json -o head.json build/plugin.video.simplego
+          kdk compare base.json head.json
 
   lint-actions:
     name: actionlint (the workflows)

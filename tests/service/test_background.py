@@ -98,16 +98,40 @@ def test_getting_ready_ahead_asks_the_client(kodi, monkeypatch):
     assert not [m for m, level in kodi.LOG if "failed" in str(m)]  # renewed, not given up on
 
 
+class _Progress:
+    def close(self, result=None):
+        pass
+
+
 def test_the_background_export_waits_for_plugin_calls(kodi, monkeypatch):
     from resources.lib.service import background
 
-    passed = []
+    waited = []
+    monkeypatch.setattr(background.pluginbusy, "wait_while_busy", waited.append)
 
-    class Progress:
-        def close(self, result=None):
-            pass
+    def export(client, progress, pause):
+        pause()
+        return 1, 1
 
     monkeypatch.setattr(background.clientfactory, "make_client", lambda: object())
-    monkeypatch.setattr(background.kodipvr, "export", lambda client, progress, pause: passed.append(pause) or (1, 1))
-    background._export(Progress())
-    assert passed == [background.pluginbusy.wait_while_busy]
+    monkeypatch.setattr(background.kodipvr, "export", export)
+    background._export(_Progress())
+    assert len(waited) == 1  # With the export's own monitor, made once for it.
+
+
+def test_the_background_export_stops_quietly_when_kodi_asks_the_add_on_to_stop(kodi, monkeypatch):
+    from resources.lib.service import background
+
+    exported = []
+
+    def export(client, progress, pause):
+        pause()
+        exported.append("past the pause")
+        return 1, 1
+
+    monkeypatch.setattr(background.xbmc.Monitor, "abortRequested", lambda self: True)
+    monkeypatch.setattr(background.pluginbusy, "wait_while_busy", lambda monitor: None)
+    monkeypatch.setattr(background.clientfactory, "make_client", lambda: object())
+    monkeypatch.setattr(background.kodipvr, "export", export)
+    background._export(_Progress())
+    assert exported == [] and not [m for m, level in kodi.LOG if "failed" in str(m)]
