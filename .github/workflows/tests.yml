@@ -60,6 +60,10 @@ jobs:
           mkdir -p build && cd build
           unzip -q ../dist/*.zip
           kodi-addon-checker --branch nexus plugin.video.simplego
+      - name: Check the release zip against the Kodi repository reviewers' rules
+        # The reviewers' bot runs kdk on every submission: its errors fail here first, its warnings and
+        # hints show inline on the pull request. Without --index: no download, so no mirror to wait for.
+        run: kdk addon validate --release nexus --github build/plugin.video.simplego
 
   lint-actions:
     name: actionlint (the workflows)

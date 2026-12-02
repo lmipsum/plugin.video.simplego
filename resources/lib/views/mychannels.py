@@ -122,7 +122,7 @@ class MyChannelsViews:
         """
         statuses = [(state["off"], _s(30236)), (state["fav"], _s(30237)), (not state["sub"], rows.not_available())]
         name = rows.greyed(c["name"]) if state["off"] or not state["sub"] else c["name"]
-        li = xbmcgui.ListItem(rows.with_note(name, " | ".join(text for on, text in statuses if on)))
+        li = xbmcgui.ListItem(rows.with_note(name, " | ".join(text for on, text in statuses if on)), offscreen=True)
         # The row draws the icon (no thumb: the row would draw that), the strongest state's: deactivated,
         # favourite, not subscribed, else a plain channel's. Estuary's side panel draws the poster first: the logo there.
         icons = [

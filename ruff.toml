@@ -1,6 +1,8 @@
-# Kodi 20 and 21 on Android run on Python 3.11 (tools/depends/target/python3 in Kodi's source).
+# Kodi 20 and 21 on Android run on Python 3.11 (tools/depends/target/python3 in Kodi's source), but the
+# Kodi repository's checkers take Python 3.8 as the floor on Nexus, where Linux runs the system Python:
+# nothing newer gets in, so the code passes their review as it is.
 line-length = 130
-target-version = "py311"
+target-version = "py38"
 
 [lint]
 select = [
