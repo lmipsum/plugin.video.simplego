@@ -79,7 +79,8 @@ class Channels:
         """Return the ids of the subscribed channels; None without a login or if unknown.
 
         :param fetch: False uses the kept list however old (None if none); for a channel
-            start, where the server refuses an unsubscribed channel anyway (3097)
+            start, where the server refuses an unsubscribed channel anyway (3097, or 3008 for a
+            bonus channel gone, see refetch_subscribed_ids)
         """
         if not self._auth.authed:
             return None
@@ -90,6 +91,11 @@ class Channels:
             return {c["id"] for c in self.list("subscribed")}
         except errors.ApiError:
             return None  # unknown: let the server decide
+
+    def refetch_subscribed_ids(self):
+        """Return the subscribed channels' ids fetched from the provider now; None without a login or if unknown."""
+        self.forget("subscribed")
+        return self.subscribed_ids()
 
     def _fetch_channels(self, scope):
         if scope == "guest":

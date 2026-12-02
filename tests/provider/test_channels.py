@@ -56,3 +56,15 @@ def test_guest_mode_keeps_the_public_channel_list(tmp_path):
     channels.Channels(state, api, login, kept).list(scope="subscribed")  # no subscription without a login: the public list
     assert asked == ["/epg/channel"]
     assert "guest" in json.loads((tmp_path / "channels.json").read_text()) and api.sent == []
+
+
+def test_the_subscription_fetched_again_replaces_a_kept_one_still_in_date(tmp_path, monkeypatch):
+    # A bonus channel left the subscription after the list was kept (see playback.Playback._refuse_unsubscribed).
+    state = statefile.State(str(tmp_path / "session.json"))
+    lists = channels.Channels(state, None, FakeAuth(), sharedfile.SharedJson(str(tmp_path / "channels.json"), state.lock))
+    answers = [[{"id": "11", "radio": False}, {"id": "7", "radio": False}], [{"id": "7", "radio": False}]]
+    monkeypatch.setattr(lists, "_fetch_channels", lambda scope: answers.pop(0))
+    assert lists.subscribed_ids() == {"11", "7"}
+    assert lists.subscribed_ids() == {"11", "7"}  # kept: not fetched again
+    assert lists.refetch_subscribed_ids() == {"7"}
+    assert lists.subscribed_ids() == {"7"}  # the new one kept
