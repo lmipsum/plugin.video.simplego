@@ -178,6 +178,38 @@ def test_while_another_stream_is_on_its_way_the_playing_one_does_not_follow_the_
     assert playing.ticks == [True, False]
 
 
+def test_a_return_kodi_stops_for_opens_no_stream(service, monkeypatch):
+    # Seen 2026-12-02: Kodi's exit stopped the channel, the stop counted as a return, and its replay
+    # opened a stream after the service had stopped; its threads held Python's exit.
+    timers = []
+
+    def timer(delay, f, args):
+        return types.SimpleNamespace(start=lambda: timers.append((f, args)))
+
+    monkeypatch.setattr(wakeresume.threading, "Timer", timer)
+    asked = []
+    monkeypatch.setattr(service, "play", lambda cid, media, programme=None: asked.append(cid) or {"path": "http://p/m"})
+    monkeypatch.setattr(service._player, "isPlaying", lambda: False, raising=False)
+    monkeypatch.setattr(playservice.xbmc, "getGlobalIdleTime", lambda: wakeresume.RETURN_IDLE)
+    live = Session(8)
+    live.started = False
+    service._sessions = [live]
+    service.on_started()
+    service.on_stopped()  # Kodi's exit stops the channel; no key pressed for a while
+    service.stop()
+    for f, args in timers:
+        f(*args)
+    assert timers and asked == []
+
+
+def test_a_window_renewal_once_kodi_asks_to_stop_opens_no_stream(service, monkeypatch):
+    asked = []
+    monkeypatch.setattr(service, "play", lambda cid, media, programme=None: asked.append(cid) or {"path": "http://p/m"})
+    monkeypatch.setattr(service._monitor, "abortRequested", lambda: True, raising=False)
+    service._play_live({"id": "c9", "media_id": "LIVE$9"}, "before its window ends")
+    assert asked == []
+
+
 def test_a_live_channel_plays_again_when_kodi_wakes_up(service, monkeypatch):
     played, asked = [], []
     monkeypatch.setattr(wakeresume.threading, "Timer", lambda delay, f, args: types.SimpleNamespace(start=lambda: f(*args)))

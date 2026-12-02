@@ -124,6 +124,15 @@ class StsHttp:
         return Answer(302, headers={"Location": "https://player.example/#access_token=new&expires_in=3600"})
 
 
-# A channel list known to the playback: subscribed_ids() as given.
-def subscription(ids):
-    return types.SimpleNamespace(subscribed_ids=lambda fetch=True: ids)
+# A channel list known to the playback: subscribed_ids() as given, refetch_subscribed_ids() as `fresh`
+# (the kept ones if not given); `refetched` counts the fetches.
+def subscription(ids, fresh=None):
+    kept = types.SimpleNamespace(refetched=0)
+
+    def refetch():
+        kept.refetched += 1
+        return ids if fresh is None else fresh
+
+    kept.subscribed_ids = lambda fetch=True: ids
+    kept.refetch_subscribed_ids = refetch
+    return kept

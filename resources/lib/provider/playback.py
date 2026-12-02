@@ -23,7 +23,9 @@ DEVICE_CLASS = re.compile(r"(mgr_(?:live|vod)_dash_[a-z]+_)[A-Za-z0-9]+_wv\d+")
 
 # The provider's error codes the client acts on.
 CODE_ADDRESS_BLOCKED = 7027
-CODE_DEVICE_REMOVED = 3008
+# "tv3 rights server denied authorization": sent for a device dropped from the account, a device
+# class not allowed and a channel no longer subscribed (a bonus channel gone) alike.
+CODE_RIGHTS_DENIED = 3008
 CODE_NOT_IN_ARCHIVE = 2401
 CODE_CATCHUP_EXPIRED = 2425
 CODE_NOT_SUBSCRIBED = 3097
@@ -219,7 +221,8 @@ class Playback:
         try:
             return self._amp("/v1/client/roll", params, body, channel["id"])
         except errors.ApiError as e:
-            if e.code == CODE_DEVICE_REMOVED:
+            if e.code == CODE_RIGHTS_DENIED:
+                self._refuse_unsubscribed(channel, e)
                 self._auth.readd_device()
                 self._register_device(channel["id"])
             elif e.code == CODE_NOT_IN_ARCHIVE and programme:
@@ -235,6 +238,19 @@ class Playback:
             else:
                 raise
         return self._amp("/v1/client/roll", params, body, channel["id"])
+
+    def _refuse_unsubscribed(self, channel, refusal):
+        """Raise NotSubscribedError if the provider's subscription, fetched now, lacks the channel.
+
+        The kept list may be hours old (see core.LINEUP_TTL); a channel still in it is left to the
+        device's attaching again, the other cause of the same refusal.
+
+        :param refusal: the provider's ApiError (CODE_RIGHTS_DENIED)
+        :raises errors.NotSubscribedError: the channel is no longer subscribed
+        """
+        subscribed = self._channels.refetch_subscribed_ids()
+        if subscribed is not None and channel["id"] not in subscribed:
+            raise errors.NotSubscribedError(str(refusal)) from refusal
 
     def _service_certificate(self, license_url, headers):
         """Return the Widevine service certificate as base64 (kept a week); None if the server gave none.
