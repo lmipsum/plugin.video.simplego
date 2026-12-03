@@ -23,6 +23,8 @@ def make_client():
         ca_bundle=ca_bundle,
         # The client's measurements (state file, startup page), shown with Kodi's debug logging.
         debug=lambda message: kodiutil.log(message, xbmc.LOGDEBUG),
+        # A startup page without the web client's constants (see provider.core.CLIENT_CONSTANTS).
+        warning=lambda message: kodiutil.log(message, xbmc.LOGWARNING),
         # Waiting for the state file's lock, Kodi's exit comes first.
         lock_wait=xbmc.Monitor().waitForAbort,
     )

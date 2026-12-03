@@ -97,6 +97,7 @@ Log out before uninstalling the add-on together with its data; otherwise remove 
 | The licence server does not accept this device's Widevine module | Kodi not on Android; see [Requirements](#requirements). |
 | `max sessions for platform group exceeded` (2413) | Too many streams at once on the account (other devices, or a crashed Kodi's sessions not timed out yet). |
 | The login has expired or was used elsewhere | Log in again. |
+| Telekom TV GO no longer accepts the add-on's requests | The web player changed; an update of the add-on is needed. |
 
 ## Support
 

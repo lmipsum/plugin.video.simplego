@@ -1,0 +1,57 @@
+name: web-player
+
+# The add-on takes the web client's constants from the web player's startup page (see
+# provider.core.CLIENT_CONSTANTS). Daily, scripts/check_web_player.py checks that the page has them
+# and that the provider takes a call made with them. If it refuses, an issue says so (one, left open
+# while it does); the first check that passes again closes it. Any other failure fails the run alone.
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ${{ github.workflow }}
+
+env:
+  TITLE: Web player check
+
+jobs:
+  check:
+    name: Web player
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: dev
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -r requirements-dev.txt
+      - name: Check, and open or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          OPEN=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" \
+            --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
+          set +e
+          FOUND=$(python scripts/check_web_player.py)
+          STATUS=$?
+          set -e
+          echo "$FOUND"
+          if [ "$STATUS" -eq 2 ]; then
+            if [ -z "$OPEN" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$FOUND ([run]($RUN))"
+            fi
+            exit 1
+          fi
+          if [ "$STATUS" -eq 0 ] && [ -n "$OPEN" ]; then
+            gh issue close "$OPEN" --repo "$GITHUB_REPOSITORY" --comment "The check passes again ([run]($RUN))."
+          fi
+          exit "$STATUS"
