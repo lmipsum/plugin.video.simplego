@@ -73,8 +73,8 @@ def tell(e, base):
         _log(str(e))
         xbmcgui.Dialog().ok(kodiutil.name(), streamsession.licence_message(e.code))
     elif e.kind in playmessages.ERRORS:
-        # A login or the country is the user's to fix; the rest is the programme's own.
-        _log(str(e), xbmc.LOGWARNING if e.kind in ("auth", "geo") else xbmc.LOGDEBUG)
+        # A login or the country is the user's to fix, an add-on update the developer's; the rest is the programme's own.
+        _log(str(e), xbmc.LOGWARNING if e.kind in ("auth", "client", "geo") else xbmc.LOGDEBUG)
         if e.offer:
             playmessages.offer_instead(base, _s(playmessages.ERRORS[e.kind]), e.offer)
         else:

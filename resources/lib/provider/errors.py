@@ -26,6 +26,12 @@ class AuthError(ApiError):
     kind = "auth"
 
 
+class ClientRefusedError(ApiError):
+    """The provider takes the add-on's calls no more: its web client changed (see core.CLIENT_CONSTANTS)."""
+
+    kind = "client"
+
+
 class GeoBlockedError(ApiError):
     """The provider refused playback from this address."""
 

@@ -1,6 +1,5 @@
 """The client's core: the provider's addresses and constants, the startup page, bifrost calls."""
 
-import contextlib
 import json
 import os
 import re
@@ -30,13 +29,13 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/%s.0.0.0 Safari/537.36" % BROWSER_VERSION
 )
 DEVICE_NAME = "Windows - Chrome"
-# Fallbacks for window.APP_CONSTANTS; they rotate with web-client releases, so the live page wins.
-DEFAULT_CONSTANTS = {
-    "BFF_BASE_URL": "https://tv-hu-prod.yo-digital.com/bifrost",
-    "NATCO_KEY": "Tydx7H7fJO6HxgjvJok0ZhVWFmX3om0P",  # gitleaks:allow (public web-client constant)
-    "CMS_CONFIGURATION_API_KEY": "exSJHBiSAN6wAAeqdWLdTUfdTi2PNark",  # gitleaks:allow (public web-client constant)
-    "APP_VERSION": "02.0.1470",
-}
+# The startup page's window.APP_CONSTANTS the client needs: the API's address, and the web client's
+# own keys and version that go with every bifrost call. Taken from the page only (see Api.bootstrap):
+# the web client's releases change them, and a copy here would go stale.
+CLIENT_CONSTANTS = ("BFF_BASE_URL", "NATCO_KEY", "CMS_CONFIGURATION_API_KEY", "APP_VERSION")
+# The bifrost's answer to a call without the web client's keys or with ones it no longer takes
+# ("API Argument Not Valid"; seen 2026-12-03 with the key left out and with a wrong one).
+CODE_CLIENT_REFUSED = 2700
 
 TIMEOUT = 20
 CONFIG_TTL = 24 * 3600
@@ -92,11 +91,13 @@ class Api:
     :param ca_bundle: certificates to verify the web player's host with, or a callable returning their path;
         the site omits its intermediate certificate
     :param debug: debug(message), where the startup page's timing goes
+    :param warning: warning(message), where a startup page without the constants goes
     """
 
-    def __init__(self, state, ca_bundle=None, debug=None):
+    def __init__(self, state, ca_bundle=None, debug=None, warning=None):
         self._state = state
         self._debug = debug or (lambda message: None)
+        self._warning = warning or (lambda message: None)
         self._ca_bundle = ca_bundle or True
         self._http = None  # see http
 
@@ -139,7 +140,7 @@ class Api:
         st["device_id"] = st.get("device_id") or cookies.get("deviceId") or str(uuid.uuid4())
         st["session_id"] = cookies.get("sessionId") or st.get("session_id") or str(uuid.uuid4())
         st.setdefault("device_uuid", str(uuid.uuid4()))
-        st["consts"] = _app_constants(r.text)
+        st["consts"] = self._client_constants(_app_constants(r.text))
         # The key the parental lock PIN is encrypted with (see Personal.verify_pin).
         key = re.search(r'"rsaPublicKey"\s*:\s*"([^"]+)"', r.text)
         if key:
@@ -147,8 +148,27 @@ class Api:
         st["config_at"] = time.time()
         st.save()
 
+    def _client_constants(self, live):
+        """Return the client constants: the page's, else the ones kept from an earlier page (logged).
+
+        :param live: the startup page's CLIENT_CONSTANTS it has (see _app_constants)
+        :raises errors.ClientRefusedError: one the page lacks was never kept either
+        """
+        st = self._state
+        missing = [k for k in CLIENT_CONSTANTS if k not in live]
+        if not missing:
+            st["consts_at"] = time.time()
+            return live
+        kept = dict(st.get("consts") or {}, **live)
+        unknown = [k for k in missing if not kept.get(k)]
+        if unknown:
+            raise errors.ClientRefusedError("startup page has no %s, and none was kept" % ", ".join(unknown))
+        since = time.strftime(" of %Y-%m-%d", time.localtime(st["consts_at"])) if st.get("consts_at") else ""
+        self._warning("startup page has no %s: going on with the kept ones%s" % (", ".join(missing), since))
+        return kept
+
     def _const(self, key):
-        return self._state.get("consts", DEFAULT_CONSTANTS).get(key) or DEFAULT_CONSTANTS[key]
+        return self._state["consts"][key]
 
     def _headers(self, flow, step, token, account):
         st = self._state
@@ -211,7 +231,10 @@ def answer(r, method, path):
     :raises errors.ApiError: an error status (its `status` set), or not JSON
     """
     if not r.ok:
-        raise errors.ApiError("%s %s -> HTTP %s: %s" % (method, path, r.status_code, r.text[:300]), status=r.status_code)
+        message = "%s %s -> HTTP %s: %s" % (method, path, r.status_code, r.text[:300])
+        if r.status_code == 400 and _error_code(r) == CODE_CLIENT_REFUSED:
+            raise errors.ClientRefusedError(message, code=CODE_CLIENT_REFUSED, status=r.status_code)
+        raise errors.ApiError(message, status=r.status_code)
     try:
         return r.json() if r.content else {}
     except ValueError:
@@ -235,12 +258,21 @@ def account_details(acc):
     return json.dumps(details, separators=(",", ":"))
 
 
+def _error_code(r):
+    """Return the error code of a bifrost error answer; None if it has none."""
+    try:
+        return r.json().get("code")
+    except (ValueError, AttributeError):
+        return None
+
+
 def _app_constants(page):
-    """Return the startup page's window.APP_CONSTANTS we use, DEFAULT_CONSTANTS where it has none."""
-    consts = dict(DEFAULT_CONSTANTS)
+    """Return the CLIENT_CONSTANTS the startup page's window.APP_CONSTANTS has (none if the page has no such script)."""
     m = re.search(r"window\.APP_CONSTANTS\s*=\s*(\{.*?\})\s*</script>", page, re.S)
-    if m:
-        with contextlib.suppress(ValueError):
-            live = json.loads(m.group(1))
-            consts.update({k: live[k] for k in DEFAULT_CONSTANTS if live.get(k)})
-    return consts
+    if not m:
+        return {}
+    try:
+        live = json.loads(m.group(1))
+    except ValueError:
+        return {}
+    return {k: live[k] for k in CLIENT_CONSTANTS if live.get(k)}

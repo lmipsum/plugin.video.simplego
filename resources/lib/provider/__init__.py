@@ -1,6 +1,6 @@
 """The TV provider's client, without Kodi.
 
-* bifrost (see core.DEFAULT_CONSTANTS): channel list, EPG, account.
+* bifrost (see core.CLIENT_CONSTANTS): channel list, EPG, account.
 * STS: the access token, renewed from the login's refresh token.
 * AMP: device registration, "roll" (the playback session: manifest and CDN) and the Widevine licence.
 """
