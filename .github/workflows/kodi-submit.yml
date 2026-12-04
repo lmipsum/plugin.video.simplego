@@ -34,6 +34,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
+      # The Kodi repository's check reads the title as the push lands and wants "[<id>] <version>";
+      # the submitter titles only a new pull request, "[<id>@nexus] <version>". An open one is
+      # renamed before the push, so the check sees its new title; a new one, right after.
+      - name: Title the open pull request
+        id: title
+        env:
+          GH_TOKEN: ${{ secrets.KODI_SUBMIT_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          VERSION=$(sed -n 's/^<addon id="plugin.video.simplego" name="[^"]*" version="\([^"]*\)".*/\1/p' addon.xml)
+          test -n "$VERSION"
+          echo "title=[plugin.video.simplego] $VERSION" >> "$GITHUB_OUTPUT"
+          PR=$(gh pr list --repo xbmc/repo-plugins --base nexus --head "plugin.video.simplego@nexus" \
+            --author "$OWNER" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$PR" ]; then
+            gh pr edit "$PR" --repo xbmc/repo-plugins --title "[plugin.video.simplego] $VERSION"
+          fi
       - uses: xbmc/action-kodi-addon-submitter@1b063d1bd4ad94e293f41b6d2951022c134c25ea # v1.3
         with:
           kodi-repository: repo-plugins
@@ -45,3 +62,14 @@ jobs:
           GH_USERNAME: ${{ github.repository_owner }}
           GH_TOKEN: ${{ secrets.KODI_SUBMIT_TOKEN }}
           EMAIL: ${{ secrets.KODI_SUBMIT_EMAIL }}
+      - name: Title a new pull request
+        env:
+          GH_TOKEN: ${{ secrets.KODI_SUBMIT_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          TITLE: ${{ steps.title.outputs.title }}
+        run: |
+          PR=$(gh pr list --repo xbmc/repo-plugins --base nexus --head "plugin.video.simplego@nexus" \
+            --author "$OWNER" --state open --json number,title --jq '.[0] | select(.title != env.TITLE) | .number')
+          if [ -n "$PR" ]; then
+            gh pr edit "$PR" --repo xbmc/repo-plugins --title "$TITLE"
+          fi
