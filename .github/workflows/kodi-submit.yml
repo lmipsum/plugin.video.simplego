@@ -34,10 +34,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref }}
-      # The Kodi repository's check reads the title as the push lands and wants "[<id>] <version>";
-      # the submitter titles only a new pull request, "[<id>@nexus] <version>". An open one is
-      # renamed before the push, so the check sees its new title; a new one, right after.
-      - name: Title the open pull request
+      # The submitter writes the title and description only when it opens the pull request (the title
+      # "[<id>@nexus] <version>"); the Kodi repository's check reads the title as the push lands and
+      # wants "[<id>] <version>". An open one gets this version's title and description (see
+      # scripts/kodi_pr_body.py) before the push, so the check sees them; a new one its title right after.
+      - name: Bring the open pull request up to date
         id: title
         env:
           GH_TOKEN: ${{ secrets.KODI_SUBMIT_TOKEN }}
@@ -50,6 +51,13 @@ jobs:
             --author "$OWNER" --state open --json number --jq '.[0].number // empty')
           if [ -n "$PR" ]; then
             gh pr edit "$PR" --repo xbmc/repo-plugins --title "[plugin.video.simplego] $VERSION"
+            # A description not as the template has it stays as it is: the submission goes on, with a warning.
+            if gh pr view "$PR" --repo xbmc/repo-plugins --json body --jq .body \
+              | python3 scripts/kodi_pr_body.py > "$RUNNER_TEMP/body.md"; then
+              gh pr edit "$PR" --repo xbmc/repo-plugins --body-file "$RUNNER_TEMP/body.md"
+            else
+              echo "::warning::The Kodi pull request's description was not brought up to $VERSION"
+            fi
           fi
       - uses: xbmc/action-kodi-addon-submitter@1b063d1bd4ad94e293f41b6d2951022c134c25ea # v1.3
         with:
