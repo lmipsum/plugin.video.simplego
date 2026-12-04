@@ -44,9 +44,9 @@ STATE_FILE = "session.json"
 # The channel lists, kept apart from the state: nine tenths of it, read and compared at its every save.
 CHANNELS_FILE = "channels.json"
 # Favourites and the own order are editable in the provider's apps. A line-up changes with the
-# account's channel map, and without it when a monthly bonus channel comes or goes (AMC HD left on
-# 2026-12-02 overnight): a channel the provider then refuses to play has the subscription fetched
-# again (see playback.Playback._refuse_unsubscribed).
+# account's channel map, and without it when a monthly bonus channel comes or goes (AMC HD and BBC
+# Earth HD left on 2026-12-02 at noon, with the month's bonus): a channel the provider then refuses
+# to play has the subscription fetched again (see playback.Playback._refuse_unsubscribed).
 FAVOURITES_TTL = 3600
 LINEUP_TTL = 12 * 3600
 # Favourite programmes and resume positions, kept while browsing (see Personal._kept).

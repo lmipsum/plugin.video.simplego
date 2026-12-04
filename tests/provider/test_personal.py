@@ -35,6 +35,14 @@ def test_the_parental_lock_flag_is_asked_once_and_kept(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
+def test_a_summary_takes_the_kept_parental_lock_flag_however_old(tmp_path, monkeypatch):
+    client, calls = _parental(tmp_path, monkeypatch)
+    assert client.personal.parental_lock_enabled(fetch=False)  # none kept: asked
+    client.state["parental_at"] = 0
+    assert client.personal.parental_lock_enabled(fetch=False) and len(calls) == 1
+    assert client.personal.parental_lock_enabled() and len(calls) == 2
+
+
 def test_the_pin_goes_encrypted_with_the_startup_pages_key(tmp_path, monkeypatch):
     client, calls = _parental(tmp_path, monkeypatch)
     # A stand-in for RSA-OAEP: the key, then the message.

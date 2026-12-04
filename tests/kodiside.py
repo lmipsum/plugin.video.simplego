@@ -11,7 +11,7 @@ class Client:
         self.lock = lock
         self.pins_checked = []
 
-    def parental_lock_enabled(self):
+    def parental_lock_enabled(self, fetch=True):
         return self.lock
 
     def verify_pin(self, pin):

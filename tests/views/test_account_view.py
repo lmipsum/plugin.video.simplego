@@ -46,7 +46,7 @@ class Account:
     def login_with_refresh_token(self, token):
         self.calls.append(("login", token))
 
-    def parental_lock_enabled(self):
+    def parental_lock_enabled(self, fetch=True):
         return True
 
     def verify_pin(self, pin):

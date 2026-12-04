@@ -481,8 +481,8 @@ msgid "Favourite"
 msgstr "Kedvenc"
 
 msgctxt "#30239"
-msgid "%d subscribed channels"
-msgstr "%d előfizetett csatorna"
+msgid "Subscribed"
+msgstr "Előfizetett"
 
 msgctxt "#30241"
 msgid "Channel not in your subscription. Available in: %s (%s Ft/month)"
