@@ -481,7 +481,7 @@ msgid "Favourite"
 msgstr ""
 
 msgctxt "#30239"
-msgid "%d subscribed channels"
+msgid "Subscribed"
 msgstr ""
 
 msgctxt "#30241"

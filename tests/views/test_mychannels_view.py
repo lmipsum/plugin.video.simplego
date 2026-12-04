@@ -33,16 +33,17 @@ def test_my_channels_manage_every_channel_and_play_none(kodi, monkeypatch):
     monkeypatch.setattr(listing, "list_view", lambda call, scope=None: view)
     p.do_mychannels()
     rows = {li.label: (url, li) for url, li in added}
-    # What holds of it beside the name, grey and italic; the name grey where it does not play.
-    fav = "Fav  [I][COLOR grey]Favourite[/COLOR][/I]"
-    off = "[COLOR grey]Off[/COLOR]  [I][COLOR grey]Deactivated[/COLOR][/I]"
-    unsub = "[COLOR grey]Unsub[/COLOR]  [I][COLOR grey]Not available[/COLOR][/I]"
-    assert set(rows) == {fav, "Sub", off, unsub}
+    # What holds of it beside the name, grey and italic; the name bold, grey where it does not play.
+    fav = "[B]Fav[/B]  [I][COLOR grey]Favourite[/COLOR][/I]"
+    sub = "[B]Sub[/B]"
+    off = "[COLOR grey][B]Off[/B][/COLOR]  [I][COLOR grey]Deactivated[/COLOR][/I]"
+    unsub = "[COLOR grey][B]Unsub[/B][/COLOR]  [I][COLOR grey]Not available[/COLOR][/I]"
+    assert set(rows) == {fav, sub, off, unsub}
     # The strongest state's icon (deactivated > favourite > not subscribed); no thumb: the row draws the icon.
     assert rows[fav][1].art == {"poster": "logo.png", "icon": "DefaultFavourites.png"}
     assert rows[off][1].art["icon"] == "DefaultAddonNone.png" and rows[unsub][1].art["icon"] == "DefaultAddonTvInfo.png"
-    assert rows["Sub"][1].art["icon"] == "DefaultTVShows.png"  # a plain one's (Kodi's own would be a video's)
-    assert [rows[label][1].getVideoInfoTag()["ProductionCode"] for label in (fav, "Sub", off, unsub)] == [
+    assert rows[sub][1].art["icon"] == "DefaultTVShows.png"  # a plain one's (Kodi's own would be a video's)
+    assert [rows[label][1].getVideoInfoTag()["ProductionCode"] for label in (fav, sub, off, unsub)] == [
         "0000",
         "0001",
         "0002",
@@ -54,11 +55,11 @@ def test_my_channels_manage_every_channel_and_play_none(kodi, monkeypatch):
     labels = [[label for label, _ in menu] for menu in menus]
     assert labels[0] == ["Move...", "Remove from favourites", "Deactivate"]
     assert labels[2] == ["Move...", "Add to favourites", "Activate"]
-    assert labels[3] == ["Move...", "Add to favourites"]  # not subscribed: nothing to deactivate
+    assert labels[3] == ["Move...", "Add to favourites", "Deactivate"]  # not subscribed too: it may join later
     assert not any("PlayMedia" in action or "action=play" in action for menu in menus for _, action in menu)
 
     # A click: the menu, then what was chosen (here: deactivate "Sub"), and the list made again.
-    url = rows["Sub"][0]
+    url = rows[sub][0]
     click = plugin.Plugin(["plugin://plugin.video.simplego/", "-1", "?" + url.split("?", 1)[1]])
     kodi.ANSWERS["contextmenu"] = 2
     click.run()
@@ -115,7 +116,7 @@ def test_moving_a_channel_puts_it_before_the_one_picked(kodi):
     p = mychannels.MyChannelsViews(call("?action=move&id=C", "-1", client=client))
     p.do_move()  # the picker closed: nothing moves
     assert client.saved == []
-    kodi.ANSWERS["select"] = 1  # before A (the rows: "2. B", "1. A", "To the end")
+    kodi.ANSWERS["select"] = 1  # before A (the rows: "2. [B]B[/B]", "1. [B]A[/B]", "To the end")
     p.do_move()
     assert client.saved == [["B", "C", "A"]] and ("Container.Refresh", "builtin") in kodi.LOG
     kodi.ANSWERS["select"] = 2  # to the end

@@ -42,14 +42,17 @@ class Personal:
         self._auth = auth
         self._channels = channels
 
-    def parental_lock_enabled(self):
+    def parental_lock_enabled(self, fetch=True):
         """Return whether the account has a parental lock (a PIN).
 
         Only the PIN is the account's; the age limit is per app and each app enforces
         it itself, so does this add-on (see parental).
+
+        :param fetch: False takes the kept answer however old, asked only if none is kept (see channels.Channels.list)
         """
         st = self._state
-        if st.get("parental_at", 0) + core.ACCOUNT_TTL < time.time():
+        due = st.get("parental_at", 0) + core.ACCOUNT_TTL < time.time()
+        if "parental" not in st or (fetch and due):
             data = self._auth.call("/setting/account/v2", "SETTINGS", "ACCOUNT_SETTINGS")
             st["parental"] = bool(data.get("parental_control_enabled"))
             st["parental_at"] = time.time()

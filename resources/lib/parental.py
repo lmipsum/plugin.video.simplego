@@ -50,20 +50,26 @@ def show():
     kodiutil.set_setting("parental_adult", bool(values["adult"]))
 
 
-def lock_on(client):
-    """Return whether the account has a parental lock; when unknown (no answer), it has."""
+def lock_on(client, fetch=True):
+    """Return whether the account has a parental lock; when unknown (no answer), it has.
+
+    :param fetch: False takes the kept answer however old (see provider.personal.Personal.parental_lock_enabled)
+    """
     if not client.authed:
         return False
     try:
-        return client.parental_lock_enabled()
+        return client.parental_lock_enabled(fetch=fetch)
     except provider.ApiError as e:
         kodiutil.log("parental lock check failed: %s" % e, xbmc.LOGWARNING)
         return True
 
 
-def hides_adult(client):
-    """Return whether adult channels are left out of the lists (as the web player)."""
-    return lock_on(client) and not settings()["adult"]
+def hides_adult(client, fetch=True):
+    """Return whether adult channels are left out of the lists (as the web player).
+
+    :param fetch: False takes the account's kept answer however old (see lock_on)
+    """
+    return lock_on(client, fetch) and not settings()["adult"]
 
 
 def locked(age, adult=False):

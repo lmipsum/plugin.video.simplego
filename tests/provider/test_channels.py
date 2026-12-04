@@ -1,6 +1,7 @@
 """The channel lists: kept in a file every client shares, the subscription when the server cannot say."""
 
 import json
+import time
 
 from providerfakes import FakeApi
 from providerfakes import FakeAuth
@@ -68,3 +69,15 @@ def test_the_subscription_fetched_again_replaces_a_kept_one_still_in_date(tmp_pa
     assert lists.subscribed_ids() == {"11", "7"}  # kept: not fetched again
     assert lists.refetch_subscribed_ids() == {"7"}
     assert lists.subscribed_ids() == {"7"}  # the new one kept
+
+
+def test_a_summary_takes_the_kept_list_however_old(tmp_path, monkeypatch):
+    state = statefile.State(str(tmp_path / "session.json"))
+    lists = channels.Channels(state, None, FakeAuth(), sharedfile.SharedJson(str(tmp_path / "channels.json"), state.lock))
+    answers = [[{"id": "11", "radio": False}], [{"id": "7", "radio": False}]]
+    monkeypatch.setattr(lists, "_fetch_channels", lambda scope: answers.pop(0))
+    assert lists.list(scope="subscribed", fetch=False) == [{"id": "11", "radio": False}]  # none kept: fetched
+    later = time.time() + 10 * core.LINEUP_TTL
+    monkeypatch.setattr(time, "time", lambda: later)
+    assert lists.list(scope="subscribed", fetch=False) == [{"id": "11", "radio": False}]  # old, kept
+    assert lists.list(scope="subscribed") == [{"id": "7", "radio": False}]  # a list shown renews it

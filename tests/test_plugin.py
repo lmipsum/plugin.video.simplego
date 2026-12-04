@@ -26,19 +26,30 @@ def test_the_main_menu_says_the_channel_and_programme_counts_timing_each(kodi, m
     from resources.lib import plugin
 
     channellist.set_deactivated(2, True)
-    channellist.set_deactivated(9, True)  # no longer subscribed: not counted
+    channellist.set_deactivated(5, True)  # not subscribed: not counted
+    channellist.set_deactivated(6, True)  # subscribed, but the parental lock hides it from the lists: not counted
     labels = []
     monkeypatch.setattr(
         xbmcplugin, "addDirectoryItem", lambda handle, url, li, isFolder=False: labels.append(li.label), raising=False
     )
     monkeypatch.setattr(clientfactory, "has_login", lambda: True)
 
-    class Client:
-        def subscribed_ids(self):
-            return {1, 2, 3}
+    fetched = []
 
-        def channel_list(self, scope="all"):
-            return [{"id": 1}, {"id": 7}]
+    class Client:
+        authed = True
+
+        def parental_lock_enabled(self, fetch=True):
+            fetched.append(fetch)
+            return True  # and adult channels hidden: Kodi's lock settings as they come
+
+        def channel_list(self, scope="all", fetch=True):
+            fetched.append(fetch)
+            if scope == "subscribed":
+                return [{"id": i} for i in (1, 2, 3)] + [{"id": 6, "adult": True}]
+            if scope == "favourite":
+                return [{"id": 1}, {"id": 4}, {"id": 6}]
+            return [{"id": i} for i in range(1, 6)] + [{"id": 6, "adult": True}]
 
         def watchlist(self):
             return [{"show_type": "Series"}, {"show_type": "Series"}, {"show_type": "Program"}]
@@ -48,15 +59,17 @@ def test_the_main_menu_says_the_channel_and_programme_counts_timing_each(kodi, m
     plugin.Plugin(["plugin://plugin.video.simplego/", "1", ""]).run()
     note = "  [I][COLOR grey]%s[/COLOR][/I]"  # beside the row, grey and italic
     assert labels[:4] == [
-        "Live channels" + note % "3 subscribed channels",
-        "My channels" + note % "Favourite: 2 | Deactivated: 1",
+        # Of the channels the list shows; of the subscribed ones the list shows.
+        "Live channels" + note % "Subscribed: 3/5",
+        "My channels" + note % "Favourite: 1/3 | Deactivated: 1/3",
         "Favourite programmes" + note % "TV shows: 2 | Other: 1",  # Kodi's word for series
         # Nothing beside it: when a programme leaves catch-up varies by channel, and no list says (see continuelist).
         "Continue watching",
     ]
+    assert fetched and not any(fetched)  # the kept lists however old: the menu waits for no fetch
     (timed,) = [m for m, level in kodi.LOG if "main menu counts" in m]
     assert "made here" in timed and "first since" in timed
-    assert all(part in timed for part in ("subscribed", "favourites", "deactivated", "watchlist"))
+    assert all(part in timed for part in ("channels", "subscribed", "favourites", "deactivated", "watchlist"))
     # The second time is said so.
     plugin.Plugin(["plugin://plugin.video.simplego/", "1", ""]).run()
     assert [m for m, _ in kodi.LOG if "main menu counts" in m][-1].endswith("(again)")
@@ -73,13 +86,15 @@ def test_the_main_menu_takes_its_counts_from_the_play_service(kodi, monkeypatch)
     continue_at(monkeypatch)
 
     class Client:
+        authed = True
+
         def sync(self):
             pass
 
-        def subscribed_ids(self):
-            return {1, 2}
+        def parental_lock_enabled(self, fetch=True):
+            return False
 
-        def channel_list(self, scope="all"):
+        def channel_list(self, scope="all", fetch=True):
             return [{"id": 1}]
 
         def bookmarks(self, details=False):
@@ -89,8 +104,9 @@ def test_the_main_menu_takes_its_counts_from_the_play_service(kodi, monkeypatch)
             return []
 
     served = pluginrequests.Lists(Client).menu_counts()
-    assert {k: served[k] for k in ("subscribed", "favourites", "deactivated")} == {
-        "subscribed": 2,
+    assert {k: served[k] for k in ("channels", "subscribed", "favourites", "deactivated")} == {
+        "channels": 1,
+        "subscribed": 1,
         "favourites": 1,
         "deactivated": 0,
     }
@@ -103,7 +119,7 @@ def test_the_main_menu_takes_its_counts_from_the_play_service(kodi, monkeypatch)
     monkeypatch.setattr(quickplay, "ask", lambda path, timeout, **q: asked.append(path) or served)
     monkeypatch.setattr(clientfactory, "make_client", lambda: (_ for _ in ()).throw(AssertionError("no client here")))
     plugin.Plugin(["plugin://plugin.video.simplego/", "1", ""]).run()
-    assert asked == ["/menu"] and labels[0].endswith("[COLOR grey]2 subscribed channels[/COLOR][/I]")
+    assert asked == ["/menu"] and labels[0].endswith("[COLOR grey]Subscribed: 1/1[/COLOR][/I]")
     assert any("main menu counts from the service" in m for m, _ in kodi.LOG)
 
 
