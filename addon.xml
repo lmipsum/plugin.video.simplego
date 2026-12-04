@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.simplego" name="Simple GO" version="0.8.159" provider-name="lmipsum">
+<addon id="plugin.video.simplego" name="Simple GO" version="0.8.160" provider-name="lmipsum">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="script.module.certifi" version="2019.9.11"/>
@@ -31,7 +31,11 @@
             <screenshot>resources/screenshots/screenshot-continue.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-guide.jpg</screenshot>
         </assets>
-        <news>v0.8.159 (2026-12-02)
+        <news>v0.8.160 (2026-12-04)
+- The add-on says when Telekom TV GO stops taking its requests, and keeps no copy of the web player's keys
+- Any channel can be deactivated, the main menu counts the subscription's channels, and the lists set names in bold
+
+v0.8.159 (2026-12-02)
 - A channel gone from the subscription says so, and quitting Kodi no longer opens the live channel again
 
 v0.8.158 (2026-11-30)
@@ -55,9 +59,6 @@ v0.8.154 (2026-11-09)
 - Log in on a phone or tablet itself: the address under the QR code opens in its browser
 
 v0.8.153 (2026-11-09)
-- Live TV tries again to go on if a reopening fails
-
-v0.8.152 (2026-11-08)
-- Live TV goes on after hours of watching, with a short pause between programmes</news>
+- Live TV tries again to go on if a reopening fails</news>
     </extension>
 </addon>
