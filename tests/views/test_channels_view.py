@@ -27,10 +27,10 @@ def test_a_channel_row_shows_what_comes_next_and_the_programme_on(monkeypatch):
     tag = li.getVideoInfoTag()
     # What comes next as the row's second line, grey and italic: the wide list's rows with a logo
     # have no right-hand label.
-    assert tag["Plot"] == "Plot." and li.label == "Film[CR][I][COLOR grey]Next: 21:05 - 21:05: Híradó[/COLOR][/I]"
-    # Its episode too, as the first line's.
+    assert tag["Plot"] == "Plot." and li.label == "[B]Film[/B][CR][I][COLOR grey]Next: 21:05 - 21:05: Híradó[/COLOR][/I]"
+    # Its title alone: a second line too long to fit repeats the first across the selected row.
     episode = dict(following, season_number=1, episode_number=2, episode_name="Reggel")
-    assert p.channel_item(channel, on, episode, False, True).label.endswith(": Híradó%s[/COLOR][/I]" % (G % " | S1E2: Reggel"))
+    assert p.channel_item(channel, on, episode, False, True).label.endswith(": Híradó[/COLOR][/I]")
     # The logo in the row and the side panel; no background (it was hard to read over).
     assert li.art["thumb"] == "logo.png" and not {"poster", "fanart"} & set(li.art)
     assert tag["Mpaa"] == "12+" and tag["Genres"] == ["Vígjáték"] and tag["MediaType"] == "video"
@@ -93,16 +93,16 @@ def test_a_channel_row_names_the_programme_with_its_start_and_episode(kodi, monk
     monkeypatch.setattr(localtime, "local_time", lambda iso, date=True: "21:00")
     # The channel is not named: it is the side panel's logo and the info page's studio.
     # The episode grey, as on every surface.
-    assert p.channel_item(CHANNEL, ON_AIR, None, True, 0).label == "21:00 Sorozat" + G % " | Első rész"
+    assert p.channel_item(CHANNEL, ON_AIR, None, True, 0).label == "[B]21:00 Sorozat[/B]" + G % " | Első rész"
     numbered = dict(ON_AIR, season_number=1, episode_number=10)
-    assert p.channel_item(CHANNEL, numbered, None, True, 0).label == "21:00 Sorozat" + G % " | S1E10: Első rész"
+    assert p.channel_item(CHANNEL, numbered, None, True, 0).label == "[B]21:00 Sorozat[/B]" + G % " | S1E10: Első rész"
     plain = dict(ON_AIR, episode_name="")
-    assert p.channel_item(CHANNEL, plain, None, True, 0).label == "21:00 Sorozat"
-    assert p.channel_item(CHANNEL, {}, None, True, 0).label == "Channel One"  # nothing known on air
+    assert p.channel_item(CHANNEL, plain, None, True, 0).label == "[B]21:00 Sorozat[/B]"
+    assert p.channel_item(CHANNEL, {}, None, True, 0).label == "[B]Channel One[/B]"  # nothing known on air: the name, bold
     kodi.SETTINGS["colours"] = True  # the "Category colours" setting (off by default)
     p = channel_list()
     coloured = p.channel_item(dict(CHANNEL, genres=["Sport"]), plain, None, True, 0).label
-    assert coloured.startswith("[COLOR ") and coloured.endswith("]21:00 Sorozat[/COLOR]")  # in its category's colour
+    assert coloured.startswith("[COLOR ") and coloured.endswith("][B]21:00 Sorozat[/B][/COLOR]")  # in its category's colour
 
 
 def test_a_channel_rows_context_menu_starts_with_play_from_beginning(monkeypatch):
@@ -155,7 +155,7 @@ def test_the_channel_list_has_the_cast_and_colours_the_settings_ask_for(kodi, mo
 
     # By default no cast (no info page asked for) and no colours.
     rows = listed()
-    assert asked == [] and "Cast" not in rows[0].getVideoInfoTag() and rows[0].label == "21:00 Film"
+    assert asked == [] and "Cast" not in rows[0].getVideoInfoTag() and rows[0].label == "[B]21:00 Film[/B]"
     # Films' cast only: only the film's page is asked for.
     rows = listed(info_movie=True)
     assert asked == [[("program", "F1")]]
@@ -163,7 +163,7 @@ def test_the_channel_list_has_the_cast_and_colours_the_settings_ask_for(kodi, mo
     assert "Cast" not in rows[1].getVideoInfoTag()
     # Colours on: in the channel's category colour.
     rows = listed(colours=True)
-    assert rows[0].label.startswith("[COLOR ") and rows[0].label.endswith("]21:00 Film[/COLOR]")
+    assert rows[0].label.startswith("[COLOR ") and rows[0].label.endswith("][B]21:00 Film[/B][/COLOR]")
 
 
 def test_live_channels_list_every_channel_at_once_one_not_playing_by_its_name_and_why(kodi, monkeypatch):
@@ -181,24 +181,27 @@ def test_live_channels_list_every_channel_at_once_one_not_playing_by_its_name_an
     monkeypatch.setattr(kodiutil, "untrusted_widevine", lambda: False)
     off = dict(CHANNEL, id="C2", number=2, name="M2", station_id="S2")
     outside = dict(CHANNEL, id="C3", number=3, name="M3", station_id="S3")
+    both = dict(CHANNEL, id="C4", number=4, name="M4", station_id="S4")  # deactivated before it joins the subscription
     view = {
-        "channels": [dict(CHANNEL, station_id="S1"), off, outside],
+        "channels": [dict(CHANNEL, station_id="S1"), off, outside, both],
         "now": {"S1": ON_AIR},
         "subscribed": ["C1", "C2"],
         "favourites": ["C2"],
-        "deactivated": ["C2"],
+        "deactivated": ["C2", "C4"],
         "ordered": True,
     }
     monkeypatch.setattr(listing, "list_view", lambda call, scope=None: view)
     p.do_channels()
-    (url, live), (off_url, deactivated), (out_url, unsubscribed) = added
+    (url, live), (off_url, deactivated), (out_url, unsubscribed), (both_url, both_row) = added
     assert "action=play" in url and live.properties["IsPlayable"] == "true"
     assert "action=deactivated" in off_url and deactivated.properties["IsPlayable"] == "false"
     # Its name and why, no programme; the logo kept. Outside the subscription, in Kodi's words: a click
     # says which package it is in.
-    beside = "[COLOR grey]%s[/COLOR]  [I][COLOR grey]%s[/COLOR][/I]"  # the name grey, why beside it in italics
+    beside = "[COLOR grey][B]%s[/B][/COLOR]  [I][COLOR grey]%s[/COLOR][/I]"  # the name bold and grey, why beside it in italics
     assert deactivated.label == beside % ("M2", "Deactivated") and deactivated.art["icon"] == "logo.png"
     assert unsubscribed.label == beside % ("M3", "Not available") and "action=not_subscribed" in out_url
+    # Both said, as My channels says them; a click says it is deactivated.
+    assert both_row.label == beside % ("M4", "Deactivated | Not available") and "action=deactivated" in both_url
     tag = deactivated.getVideoInfoTag()
     assert tag["Studios"] == ["M2"] and tag["TrackNumber"] == 2 and tag["ProductionCode"] == "0001"
     assert "Title" not in tag  # untitled: Kodi offers no Play of its own for it

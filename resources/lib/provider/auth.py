@@ -11,7 +11,7 @@ from resources.lib.provider import core
 from resources.lib.provider import errors
 
 # What a logout keeps: the device's identity and the startup page's constants, for the next login.
-LOGOUT_KEEPS = ("device_id", "device_uuid", "session_id", "consts", "config_at")
+LOGOUT_KEEPS = ("device_id", "device_uuid", "session_id", "consts", "consts_at", "config_at")
 # How long an access token is taken to last when the STS does not say (seconds).
 DEFAULT_TOKEN_LIFETIME = 3600
 

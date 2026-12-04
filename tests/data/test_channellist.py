@@ -24,7 +24,7 @@ def test_the_lists_default_order_and_a_deactivated_channel_without_its_programme
         authed = True
         guided = 0
 
-        def channel_list(self, scope="all", kind="all"):
+        def channel_list(self, scope="all", kind="all", fetch=True):
             return [c for c in channels if scope != "favourite" or c["id"] in favourites]
 
         def channel_order(self):
@@ -37,7 +37,7 @@ def test_the_lists_default_order_and_a_deactivated_channel_without_its_programme
             self.guided += 1
             return {c["station_id"]: ({"description": "on %d" % c["id"]}, None) for c in channels}
 
-    monkeypatch.setattr(channellist.parental, "hides_adult", lambda client: False)
+    monkeypatch.setattr(channellist.parental, "hides_adult", lambda client, fetch=True: False)
     client = Client()
     view = channellist.view(client)
     assert [c["id"] for c in view["channels"]] == [3, 1, 2, 5, 4, 6, 7] and view["deactivated"] == ["4"]
@@ -60,7 +60,7 @@ def test_after_a_refused_login_the_public_channels_are_listed_as_a_guest(kodi):
         def authed(self):
             return not self.guest
 
-        def channel_list(self, scope="all", kind="all"):
+        def channel_list(self, scope="all", kind="all", fetch=True):
             return [{"id": 1, "station_id": "s1", "name": "C1"}]
 
         def now_and_next(self, blocks):

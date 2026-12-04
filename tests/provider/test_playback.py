@@ -81,8 +81,8 @@ class _Readds(FakeAuth):
 
 
 def test_a_bonus_channel_gone_is_refused_as_not_subscribed_without_attaching_the_device_again(tmp_path):
-    # Seen 2026-12-02: AMC HD left the subscription overnight, the kept list still had it, the
-    # provider refused the roll with "rights server denied authorization".
+    # Seen 2026-12-02: AMC HD left the subscription at noon, with the month's bonus; the kept list
+    # still had it, the provider refused the roll with "rights server denied authorization".
     auth = _Readds()
     plays, http, _ = _playback(tmp_path, roll=lambda body: playback.CODE_RIGHTS_DENIED, subscribed={"11"}, fresh={"7"}, auth=auth)
     with pytest.raises(provider.errors.NotSubscribedError):

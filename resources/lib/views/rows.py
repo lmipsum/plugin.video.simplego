@@ -13,11 +13,11 @@ _log = kodiutil.log
 
 
 def row_title(prog):
-    """Return a channel row's first line: "07:30 Title | S1E10: Episode title", the parts it has."""
+    """Return a channel row's first line: "07:30 Title | S1E10: Episode title", the parts it has; the time and title bold."""
     title = prog["description"]
     if prog.get("start_time"):
         title = "%s %s" % (localtime.local_time(prog["start_time"], date=False), title)
-    return with_episode(title, prog)
+    return with_episode("[B]%s[/B]" % title, prog)
 
 
 def with_episode(text, prog):
@@ -25,6 +25,17 @@ def with_episode(text, prog):
     numbers, name = guidedata.season_episode(prog), prog.get("episode_name") or ""
     episode = ": ".join(filter(None, ["S%dE%d" % numbers if numbers else "", name if name != prog.get("description") else ""]))
     return "%s%s" % (text, greyed(" | %s" % episode)) if episode else text
+
+
+def channel_name(name):
+    """Return a channel's name as a list shows it: bold, apart from what is said beside or below it."""
+    return "[B]%s[/B]" % name
+
+
+def channel_states(deactivated=False, favourite=False, subscribed=True):
+    """Return what holds of a channel, said beside its name: "Deactivated | Favourite | Not available", the parts that hold."""
+    states = [(deactivated, _s(30236)), (favourite, _s(30237)), (not subscribed, not_available())]
+    return " | ".join(text for on, text in states if on)
 
 
 def not_available():

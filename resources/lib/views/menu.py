@@ -53,17 +53,25 @@ class MainMenu:
     def _notes(self):
         """Return what the main menu says beside its rows, by action (none where there is nothing to say).
 
-        The subscribed channels, the favourite and deactivated ones, the favourite programmes by type,
-        (see menucounts): the play service's, else made here.
+        The subscribed channels of those listed, the favourite and deactivated ones of the subscribed,
+        the favourite programmes by type (see menucounts): the play service's, else made here.
         Timed in the debug log, each part, and whether it was the first menu since Kodi started.
         """
         begun = time.time()
         counts, source = self._counts()
         notes = {}
         if counts.get("subscribed") is not None:
-            notes["channels"] = _s(30239) % counts["subscribed"]
+            subscribed = counts["subscribed"]
+            notes["channels"] = "%s: %d/%d" % (_s(30239), subscribed, counts["channels"])
             if counts.get("favourites") is not None:
-                notes["mychannels"] = "%s: %d | %s: %d" % (_s(30237), counts["favourites"], _s(30236), counts["deactivated"])
+                notes["mychannels"] = "%s: %d/%d | %s: %d/%d" % (
+                    _s(30237),
+                    counts["favourites"],
+                    subscribed,
+                    _s(30236),
+                    counts["deactivated"],
+                    subscribed,
+                )
         if counts.get("series") is not None:
             notes["watchlist"] = "%s: %d | %s: %d" % (kodiutil.kodi_string(20343), counts["series"], _s(30242), counts["other"])
         home = kodiutil.home()

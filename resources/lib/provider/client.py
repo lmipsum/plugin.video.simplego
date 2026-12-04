@@ -52,6 +52,7 @@ class Client:
     :param profile_dir: where its state (session.json) and channel lists (channels.json) are kept
     :param ca_bundle: certificates to verify the web player's host with (see core.Api)
     :param debug: debug(message), where the client's measurements go (state file, startup page)
+    :param warning: warning(message), where a startup page without the web client's constants goes (see core.Api)
     :param lock_wait: lock_wait(seconds) waits for the state file's lock, True to give up (Kodi exiting)
     """
 
@@ -99,9 +100,9 @@ class Client:
     # What other clients of the profile wrote, taken up (and this one's changes written).
     sync = _Part("state", "save")
 
-    def __init__(self, profile_dir, ca_bundle=None, debug=None, lock_wait=None):
+    def __init__(self, profile_dir, ca_bundle=None, debug=None, warning=None, lock_wait=None):
         self.state = statefile.State(os.path.join(profile_dir, core.STATE_FILE), debug=debug, lock_wait=lock_wait)
-        self._api = core.Api(self.state, ca_bundle, debug=debug)
+        self._api = core.Api(self.state, ca_bundle, debug=debug, warning=warning)
         self.auth = auth.Auth(self.state, self._api)
         kept_lists = sharedfile.SharedJson(os.path.join(profile_dir, core.CHANNELS_FILE), self.state.lock)
         self.channels = channels.Channels(self.state, self._api, self.auth, kept_lists)

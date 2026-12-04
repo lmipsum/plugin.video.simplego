@@ -481,7 +481,7 @@ msgid "Favourite"
 msgstr ""
 
 msgctxt "#30239"
-msgid "%d subscribed channels"
+msgid "Subscribed"
 msgstr ""
 
 msgctxt "#30241"
@@ -594,4 +594,8 @@ msgstr ""
 
 msgctxt "#30271"
 msgid "%d hours left"
+msgstr ""
+
+msgctxt "#30272"
+msgid "Telekom TV GO no longer accepts the add-on's requests, likely after a change to its web player. Update the add-on, or wait for its update."
 msgstr ""

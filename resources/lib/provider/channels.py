@@ -30,22 +30,25 @@ class Channels:
         self._auth = auth
         self._kept = kept
 
-    def list(self, scope="all", kind="all"):
+    def list(self, scope="all", kind="all", fetch=True):
         """Return the channels of the subscriber's channel map (the public one in guest mode), with their MediaKind ids.
 
         Cached: the raw answer is close to 1 MB, too slow to fetch per menu on a TV box.
 
         :param scope: "subscribed" / "all" / "favourite"
         :param kind: "tv" / "radio" / "all"
+        :param fetch: False takes the kept list however old, fetched only if none is kept: for a
+            summary (the main menu's counts), which a list shown renews
         """
         if not self._auth.authed:
             scope = "guest"
-        acc = self._auth.valid_account() if self._auth.authed else {}
         entry = self._kept.read().get(scope)
-        ttl = core.FAVOURITES_TTL if scope == "favourite" else core.LINEUP_TTL
-        if not entry or entry["at"] + ttl < time.time() or entry["map"] != acc.get("channelMap_id"):
-            entry = {"at": time.time(), "map": acc.get("channelMap_id"), "list": self._fetch_channels(scope)}
-            self._kept.change(lambda kept: kept.update({scope: entry}))
+        if fetch or not entry:
+            acc = self._auth.valid_account() if self._auth.authed else {}
+            ttl = core.FAVOURITES_TTL if scope == "favourite" else core.LINEUP_TTL
+            if not entry or entry["at"] + ttl < time.time() or entry["map"] != acc.get("channelMap_id"):
+                entry = {"at": time.time(), "map": acc.get("channelMap_id"), "list": self._fetch_channels(scope)}
+                self._kept.change(lambda kept: kept.update({scope: entry}))
         return [c for c in entry["list"] if kind == "all" or c["radio"] == (kind == "radio")]
 
     def forget(self, scope):

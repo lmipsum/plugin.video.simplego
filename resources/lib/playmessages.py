@@ -14,6 +14,7 @@ SILENT = ("parental", "cancelled")
 # The message string id of each error kind with one of its own.
 ERRORS = {
     "auth": 30010,
+    "client": 30272,
     "geo": 30011,
     "subscription": 30139,
     "restart": 30141,

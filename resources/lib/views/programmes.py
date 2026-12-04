@@ -301,7 +301,8 @@ def pick_row(airing, channel, on_now, can_play=True, numbers=None):
     if numbers:
         episode.update(season_number=numbers[0], episode_number=numbers[1])
     when = _s(30190) if on_now else localtime.local_time(airing["start_utc"])
-    lines = [channel["name"], rows.with_episode(when, episode)] if channel.get("name") else [rows.with_episode(when, episode), ""]
+    name = channel.get("name")
+    lines = [rows.channel_name(name), rows.with_episode(when, episode)] if name else [rows.with_episode(when, episode), ""]
     li = xbmcgui.ListItem(lines[0] if can_play else rows.greyed(lines[0]), offscreen=True)
     li.setLabel2(lines[1])
     li.setArt({"icon": channel.get("logo") or "", "thumb": channel.get("logo") or ""})

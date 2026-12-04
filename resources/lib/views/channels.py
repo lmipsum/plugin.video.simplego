@@ -71,10 +71,11 @@ class ChannelViews:
 
         for position, c in enumerate(view["channels"]):
             deactivated = channellist.is_deactivated(c["id"], off)
-            if deactivated or (subscribed is not None and c["id"] not in subscribed):
-                # Greyed out: its name and why (see My channels), no programme. A click says why: that
-                # it is deactivated, or which package it is in.
-                li = self._greyed_item(c, _s(30236) if deactivated else rows.not_available(), position)
+            in_subscription = subscribed is None or c["id"] in subscribed
+            if deactivated or not in_subscription:
+                # Greyed out: its name and why, both if both (as My channels), no programme. A click says
+                # why: that it is deactivated, or which package it is in.
+                li = self._greyed_item(c, rows.channel_states(deactivated, subscribed=in_subscription), position)
                 li.addContextMenuItems(self._favourite_menu(c, favourites) if favourites is not None else [])
                 url = (
                     self._call.url(action="deactivated")
@@ -139,7 +140,7 @@ class ChannelViews:
 
         Deactivated or outside the subscription: no programme, so nothing of the guide is read for it.
         """
-        li = xbmcgui.ListItem(rows.with_note(rows.greyed(c["name"]), status), offscreen=True)
+        li = xbmcgui.ListItem(rows.with_note(rows.greyed(rows.channel_name(c["name"])), status), offscreen=True)
         rows.set_art(li, {"thumb": rows.panel_logo(c["logo"]), "icon": c["logo"]})
         # The sort keys only, no title: a titled row is "playable" to Kodi, which offers its own Play.
         rows.set_channel_sort_keys(li.getVideoInfoTag(), c, position)
@@ -195,7 +196,7 @@ def _channel_label(c, prog, following, colour):
 
     The logo is in the row and the channel name on the info page: the label is the programme alone.
     """
-    title = rows.row_title(prog) if prog.get("description") else c["name"]
+    title = rows.row_title(prog) if prog.get("description") else rows.channel_name(c["name"])
     label = kodiutil.coloured(colour, title) if colour else title
     if following:
         label += "[CR][I]%s[/I]" % rows.greyed(_following_line(following))
@@ -203,12 +204,16 @@ def _channel_label(c, prog, following, colour):
 
 
 def _following_line(following):
-    """Return the next programme's line in Kodi's words ("Next"): "Next: 21:00 - 22:00: Title"."""
+    """Return the next programme's line in Kodi's words ("Next"): "Next: 21:00 - 22:00: Title".
+
+    No episode: a selected row whose second line does not fit repeats its first line across the row
+    (Kodi measures a scrolling label by its first line alone, see CGUIFont::DrawScrollingText).
+    """
     return "%s: %s - %s: %s" % (
         kodiutil.kodi_string(19031),
         localtime.local_time(following["start_time"], date=False),
         localtime.local_time(following["end_time"], date=False),
-        rows.with_episode(following.get("description") or "", following),
+        following.get("description") or "",
     )
 
 

@@ -481,8 +481,8 @@ msgid "Favourite"
 msgstr "Kedvenc"
 
 msgctxt "#30239"
-msgid "%d subscribed channels"
-msgstr "%d előfizetett csatorna"
+msgid "Subscribed"
+msgstr "Előfizetett"
 
 msgctxt "#30241"
 msgid "Channel not in your subscription. Available in: %s (%s Ft/month)"
@@ -595,3 +595,7 @@ msgstr "még %d nap"
 msgctxt "#30271"
 msgid "%d hours left"
 msgstr "még %d óra"
+
+msgctxt "#30272"
+msgid "Telekom TV GO no longer accepts the add-on's requests, likely after a change to its web player. Update the add-on, or wait for its update."
+msgstr "A Telekom TV GO nem fogadja el a kiegészítő kéréseit, valószínűleg megváltozott a webes lejátszója. Frissítsd a kiegészítőt, vagy várd meg a frissítését."

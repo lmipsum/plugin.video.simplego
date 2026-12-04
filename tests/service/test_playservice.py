@@ -275,7 +275,7 @@ class ListClient:
     def sync(self):  # takes up what the plugin changed
         self.synced += 1
 
-    def channel_list(self, scope="all", kind="all"):
+    def channel_list(self, scope="all", kind="all", fetch=True):
         favourite = [{"id": "11", "station_id": "1001", "number": 1}]
         return favourite if scope == "favourite" else favourite + [{"id": "22", "station_id": "1002", "number": 2}]
 
@@ -295,7 +295,7 @@ def test_a_channel_list_comes_from_the_service_over_localhost(service, monkeypat
 
     client = ListClient()
     service.clients.append(lambda: client)
-    monkeypatch.setattr(parental, "hides_adult", lambda client: False)
+    monkeypatch.setattr(parental, "hides_adult", lambda client, fetch=True: False)
     view = quickplay.ask("/list", 5, scope="all")
     assert [c["id"] for c in view["channels"]] == ["11", "22"] and client.synced == 1  # the plugin's changes taken up
     assert view["now"] == {"1001": {"description": "Híradó"}}  # only the listed channels'
