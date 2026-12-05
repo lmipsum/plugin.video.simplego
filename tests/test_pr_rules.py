@@ -15,13 +15,13 @@ DIFF = """--- a/x.py
 """
 
 
-def check(title="feat: rows say when they expire", body="Closes #4", diff=DIFF, open_issues=(4, 21), base="dev", author="a-user"):
-    return rules.broken(base, "build/x", title, body, diff, list(open_issues), author)
+def check(body="Closes #4", diff=DIFF, open_issues=(4, 21), base="dev", author="a-user"):
+    return rules.broken(base, "build/x", body, diff, list(open_issues), author)
 
 
-def test_a_typed_pull_request_closing_its_issue_passes():
+def test_a_pull_request_closing_its_issue_passes():
     assert check() == []
-    assert check(title="fix(play): x", body="Fixes #4 and resolves #21") == []
+    assert check(body="Fixes #4 and resolves #21") == []
 
 
 def test_one_closing_no_issue_or_a_closed_one_fails():
@@ -33,13 +33,9 @@ def test_one_closing_no_issue_or_a_closed_one_fails():
 
 
 def test_dependabots_updates_need_no_issue_to_close_but_the_other_rules_hold():
-    update = "build(deps-dev): bump ruff from 0.17.4 to 0.17.6"
-    assert check(title=update, body="Bumps ruff.", diff="", author="dependabot[bot]") == []
-    assert check(title="bump ruff", body="Bumps ruff.", diff="", author="dependabot[bot]") == [
-        'the title is not a typed subject ("fix: ...", "feat: ..."): bump ruff'
-    ]
+    assert check(body="Bumps ruff.", diff="", author="dependabot[bot]") == []
     # A user's pull request still has to close one.
-    assert check(title=update, body="Bumps ruff.", diff="") == ['the body closes no issue ("Closes #N")']
+    assert check(body="Bumps ruff.", diff="") == ['the body closes no issue ("Closes #N")']
 
 
 def test_a_todo_taken_out_must_be_closed():
@@ -47,12 +43,6 @@ def test_a_todo_taken_out_must_be_closed():
     assert check(body="Closes #21") == ["TODO(#4) is taken out, but #4 is not closed by it"]
     moved = DIFF + "+    # TODO(#4): moved here\n"
     assert check(body="Closes #21", diff=moved) == []  # moved, not taken out
-
-
-def test_an_untyped_title_fails():
-    assert check(title="Continue watching rows") == [
-        'the title is not a typed subject ("fix: ...", "feat: ..."): Continue watching rows'
-    ]
 
 
 def test_a_private_address_added_fails():
@@ -63,5 +53,5 @@ def test_a_private_address_added_fails():
 
 
 def test_only_dev_goes_into_main():
-    assert rules.broken("main", "dev", "Release", "", "", []) == []
-    assert rules.broken("main", "build/x", "x", "", "", []) == ["only dev goes into main (a release), not build/x"]
+    assert rules.broken("main", "dev", "", "", []) == []
+    assert rules.broken("main", "build/x", "", "", []) == ["only dev goes into main (a release), not build/x"]

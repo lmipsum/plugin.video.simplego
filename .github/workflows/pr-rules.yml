@@ -1,7 +1,8 @@
 name: pr-rules
 
-# The repository's rules for every pull request (see scripts/pr_rules.py): into dev, a typed title,
-# an open issue closed (every TODO(#N) taken out too), no private address; into main, only dev.
+# The repository's rules for every pull request (see scripts/pr_rules.py): into dev, an open issue
+# closed (every TODO(#N) taken out too), no private address; into main, only dev. The title and
+# description are the shared commit rules' (commit-rules.yml).
 # A required check of the dev and main rulesets: nothing goes in that breaks them.
 on:
   pull_request:
@@ -28,7 +29,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           # From the event, as data: never put into the script itself.
-          PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           BASE: ${{ github.base_ref }}

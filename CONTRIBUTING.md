@@ -44,7 +44,8 @@ python scripts/device_check.py --device <device-ip>:5555 --background
 - Explain *why* in comments where the platform forces something unusual.
 - Add or update tests for every behaviour change outside Kodi-only code.
 - Write code, comments, commit messages and issues in English.
-- Start commit subjects with a [Conventional Commits](https://www.conventionalcommits.org/) type.
+- Start commit subjects with a [Conventional Commits](https://www.conventionalcommits.org/) type, no
+  scope, and reference an issue in the message: the commit-msg hook (`pre-commit install`) and CI check it.
   `feat:` and `fix:` subjects become the add-on's news at the next release, so write them for users
   (`feat: remove expired rows from Continue watching`); `refactor:`, `test:`, `ci:`, `docs:` stay out.
 
@@ -58,8 +59,8 @@ as `aaaa.bbbb.cccc`. CI refuses anything shaped like a token.
 
 Open pull requests against the `dev` branch; neither `dev` nor `main` takes a push, for anyone. A pull
 request into `dev` is squash-merged: its title becomes the commit's subject and its body the message, so
-the *pr-rules* check, required like the tests, refuses one whose title is not a typed subject, whose body
-closes no open issue (`Closes #12`: the issue closes when the commit reaches `main`), that takes out a
+the *commit-rules* check refuses a title and body that break the commit rules, and the *pr-rules* check,
+required like the tests, refuses one whose body closes no open issue (`Closes #12`: the issue closes when the commit reaches `main`), that takes out a
 `TODO(#N)` without closing #N, or adds a private IP address. Dependabot's updates need no issue to close.
 The *Kodi add-on checker* check fails a pull request that adds a finding of the Kodi repository reviewers'
 bot (`kdk compare` against the base), hints too; what the base already has does not count.
