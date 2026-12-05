@@ -60,8 +60,9 @@ as `aaaa.bbbb.cccc`. CI refuses anything shaped like a token.
 Open pull requests against the `dev` branch; neither `dev` nor `main` takes a push, for anyone. A pull
 request into `dev` is squash-merged: its title becomes the commit's subject and its body the message, so
 the *commit-rules* check refuses a title and body that break the commit rules, and the *pr-rules* check,
-required like the tests, refuses one whose body closes no open issue (`Closes #12`: the issue closes when the commit reaches `main`), that takes out a
-`TODO(#N)` without closing #N, or adds a private IP address. Dependabot's updates need no issue to close.
+required like the tests, refuses one whose body closes no open issue (`Closes #12`: the issue closes when
+the commit reaches `main`), that takes out a `TODO(#N)` without closing #N, or adds a private IP address.
+Dependabot's updates need no issue to close.
 The *Kodi add-on checker* check fails a pull request that adds a finding of the Kodi repository reviewers'
 bot (`kdk compare` against the base), hints too; what the base already has does not count.
 
