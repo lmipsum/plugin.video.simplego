@@ -28,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           ref: ${{ inputs.ref }}
       # The submitter writes the title and description only when it opens the pull request (the title
       # "[<id>@nexus] <version>"); the Kodi repository's check reads the title as the push lands and
