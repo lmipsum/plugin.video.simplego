@@ -8,8 +8,10 @@
 .github export-ignore
 .gitignore export-ignore
 .pre-commit-config.yaml export-ignore
+.release-please-manifest.json export-ignore
 CONTRIBUTING.md export-ignore
 README.md export-ignore
+release-please-config.json export-ignore
 SECURITY.md export-ignore
 pytest.ini export-ignore
 requirements-dev.txt export-ignore
