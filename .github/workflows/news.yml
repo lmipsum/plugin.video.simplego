@@ -25,8 +25,11 @@ jobs:
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # Only the push of the news commit.
+          permission-contents: write
+      # Its credentials push the news to the release pull request.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
+        with: # zizmor: ignore[artipacked]
           ref: ${{ github.head_ref }}
           token: ${{ steps.token.outputs.token }}
           fetch-depth: 0 # the tags: the news are the commits since the last version
