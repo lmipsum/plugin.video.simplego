@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Check a pull request against the repository's rules; the pr-rules workflow runs it on every pull request.
 
-    pr_rules.py <base> <head>    reads the PR's title, body and author from PR_TITLE, PR_BODY and
-                                 PR_AUTHOR, its diff from git, the open issues from OPEN_ISSUES ("4 21 ...")
+    pr_rules.py <base> <head>    reads the PR's body and author from PR_BODY and PR_AUTHOR, its diff
+                                 from git, the open issues from OPEN_ISSUES ("4 21 ...")
 
-Into dev (squash-merged: the title is the commit's subject, the body its message, see the dev ruleset):
-- the title is a typed subject ("fix: ...", "feat(scope): ..."): feat: and fix: become the add-on's news;
+Into dev (squash-merged: the title is the commit's subject, the body its message, see the dev ruleset;
+the shared commit rules check both, see .pre-commit-config.yaml):
 - the body closes at least one open issue ("Closes #4"), which closes it once the commit reaches main;
   Dependabot's updates are spared this one, as it cannot write that into its pull requests' bodies;
 - every TODO(#N) the diff takes out is closed by it too;
 - no added line has a private IPv4 address (a device's address stays out of the public repository).
-Into main: only from dev (a release; its commits passed the rules above).
+Into main: only from dev (its commits passed the rules above) or the release pull request, which the
+release app opens from a release-please-- branch (.github/workflows/release.yml).
 Prints each broken rule; exits 1 if any.
 """
 
@@ -19,15 +20,15 @@ import re
 import subprocess
 import sys
 
-TYPED = re.compile(r"^(?:build|chore|ci|docs|feat|fix|perf|refactor|style|test)(?:\([^)]+\))?!?: \S")
 CLOSES = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?) #(\d+)\b", re.I)
 TODO = re.compile(r"TODO\(#(\d+)\)")
 # Its login on its pull requests; a name ending in [bot] is GitHub's own, no user can take it.
 DEPENDABOT = "dependabot[bot]"
+RELEASE_BRANCH = "release-please--"
 PRIVATE_IP = re.compile(r"\b(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}\b")
 
 
-def broken(base, head, title, body, diff, open_issues, author=""):
+def broken(base, head, body, diff, open_issues, author=""):
     """Return the broken rules' descriptions ([] if none).
 
     :param diff: the PR's unified diff against the base
@@ -35,12 +36,11 @@ def broken(base, head, title, body, diff, open_issues, author=""):
     :param author: the login of the PR's author
     """
     if base == "main":
-        return [] if head == "dev" else ["only dev goes into main (a release), not %s" % head]
+        release = head.startswith(RELEASE_BRANCH) and author.endswith("[bot]")
+        return [] if head == "dev" or release else ["only dev or the release goes into main, not %s" % head]
     if base != "dev":
         return []
     out = []
-    if not TYPED.match(title):
-        out.append('the title is not a typed subject ("fix: ...", "feat: ..."): %s' % title)
     closed = {int(n) for n in CLOSES.findall(body)}
     if not closed and author != DEPENDABOT:
         out.append('the body closes no issue ("Closes #N")')
@@ -68,7 +68,6 @@ def main(argv):
     problems = broken(
         base,
         head,
-        os.environ.get("PR_TITLE", ""),
         os.environ.get("PR_BODY", ""),
         diff,
         [int(n) for n in os.environ.get("OPEN_ISSUES", "").split()],

@@ -44,7 +44,8 @@ python scripts/device_check.py --device <device-ip>:5555 --background
 - Explain *why* in comments where the platform forces something unusual.
 - Add or update tests for every behaviour change outside Kodi-only code.
 - Write code, comments, commit messages and issues in English.
-- Start commit subjects with a [Conventional Commits](https://www.conventionalcommits.org/) type.
+- Start commit subjects with a [Conventional Commits](https://www.conventionalcommits.org/) type, no
+  scope, and reference an issue in the message: the commit-msg hook (`pre-commit install`) and CI check it.
   `feat:` and `fix:` subjects become the add-on's news at the next release, so write them for users
   (`feat: remove expired rows from Continue watching`); `refactor:`, `test:`, `ci:`, `docs:` stay out.
 
@@ -56,18 +57,20 @@ as `aaaa.bbbb.cccc`. CI refuses anything shaped like a token.
 
 ## Pull requests
 
-Open pull requests against the `dev` branch; neither `dev` nor `main` takes a push, for anyone. A pull
+Open pull requests against the `dev` branch; `dev` and `main` take changes through pull requests. A pull
 request into `dev` is squash-merged: its title becomes the commit's subject and its body the message, so
-the *pr-rules* check, required like the tests, refuses one whose title is not a typed subject, whose body
-closes no open issue (`Closes #12`: the issue closes when the commit reaches `main`), that takes out a
-`TODO(#N)` without closing #N, or adds a private IP address. Dependabot's updates need no issue to close.
+the *commit-rules* check refuses a title and body that break the commit rules, and the *pr-rules* check,
+required like the tests, refuses one whose body closes no open issue (`Closes #12`: the issue closes when
+the commit reaches `main`), that takes out a `TODO(#N)` without closing #N, or adds a private IP address.
+Dependabot's updates need no issue to close.
 The *Kodi add-on checker* check fails a pull request that adds a finding of the Kodi repository reviewers'
 bot (`kdk compare` against the base), hints too; what the base already has does not count.
 
 ## Releases
 
-On `dev`, raise the version in `addon.xml` and run `python scripts/update_news.py` (the news from the
-`feat:` and `fix:` commits since the last release), in one pull request. Merge `dev` into `main` with a
-pull request, then run the *release* workflow on `main`: it tags the commit and publishes the zip, its
-notes the version's news.
+Merge `dev` into `main` with a pull request. release-please keeps a release pull request open on `main`
+with the next version from the commit types, and the *news* workflow writes the version's news into its
+`addon.xml` (the `feat:` and `fix:` commits since the last release). Merging it tags `vX.Y.Z` and
+publishes the release: the zip, its notes the version's news. To submit a version to Kodi's official
+repository, run the *kodi-submit* workflow with its tag.
 To try a branch on a device first, run the *build* workflow on it and take the zip from its artifacts.

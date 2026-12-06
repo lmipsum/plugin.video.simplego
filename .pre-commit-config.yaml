@@ -1,6 +1,12 @@
 ---
-# Install with: pip install pre-commit && pre-commit install
+# Install with: pip install pre-commit && pre-commit install (also the commit-msg hook
+# of the shared lmipsum commit rules).
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
+  - repo: https://github.com/lmipsum/.github
+    rev: v1.1.0
+    hooks:
+      - id: commit-rules
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
