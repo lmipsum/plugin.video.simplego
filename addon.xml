@@ -31,7 +31,10 @@
             <screenshot>resources/screenshots/screenshot-continue.jpg</screenshot>
             <screenshot>resources/screenshots/screenshot-guide.jpg</screenshot>
         </assets>
-        <news>v0.8.160 (2026-12-04)
+        <news>v1.0.0 (2026-12-06)
+- Maintenance update.
+
+v0.8.160 (2026-12-04)
 - The add-on says when Telekom TV GO stops taking its requests, and keeps no copy of the web player's keys
 - Any channel can be deactivated, the main menu counts the subscription's channels, and the lists set names in bold
 
@@ -56,9 +59,6 @@ v0.8.155 (2026-11-11)
 - Two channel lists asked for at once no longer both made (each channel twice)
 
 v0.8.154 (2026-11-09)
-- Log in on a phone or tablet itself: the address under the QR code opens in its browser
-
-v0.8.153 (2026-11-09)
-- Live TV tries again to go on if a reopening fails</news>
+- Log in on a phone or tablet itself: the address under the QR code opens in its browser</news>
     </extension>
 </addon>
