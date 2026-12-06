@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Put this version's changes into addon.xml's <news>: the feat: and fix: commits since the last version tag.
 
-Run on dev with the version raised, its result committed with it ("build: raise the add-on version"): the
-release takes the news from addon.xml as it is (see .github/workflows/release.yml), as main takes no push.
+Run on the release pull request, which raises the version (.github/workflows/news.yml); the release takes
+the news from addon.xml as it is (.github/workflows/release.yml).
 `update_news.py notes` prints this version's block from addon.xml, for the release notes; none: exit 1.
 Other commits (refactor:, test:, ci:, docs: ...) tell users nothing and stay out. Kodi shows the news on
 the add-on's page; kodi-addon-checker warns over LIMIT characters, so older versions' blocks go first.

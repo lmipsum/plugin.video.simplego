@@ -52,6 +52,10 @@ def test_a_private_address_added_fails():
     assert check(diff=DIFF + "-adb connect %s:5555\n" % office) == []  # taken out: fine
 
 
-def test_only_dev_goes_into_main():
+def test_only_dev_or_the_release_goes_into_main():
+    release = "release-please--branches--main"
     assert rules.broken("main", "dev", "", "", []) == []
-    assert rules.broken("main", "build/x", "", "", []) == ["only dev goes into main (a release), not build/x"]
+    assert rules.broken("main", release, "", "", [], "lmipsum-release[bot]") == []
+    assert rules.broken("main", "build/x", "", "", []) == ["only dev or the release goes into main, not build/x"]
+    # The branch's name alone is not enough: anyone can name a branch so.
+    assert rules.broken("main", release, "", "", [], "someone") == ["only dev or the release goes into main, not %s" % release]
