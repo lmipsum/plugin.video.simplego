@@ -7,6 +7,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "build"
     groups:
@@ -18,6 +20,8 @@ updates:
     target-branch: "dev"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "build"
     groups:
@@ -26,3 +30,16 @@ updates:
     ignore:
       # Pinned to what Kodi 21's repository ships (see requirements-dev.txt and clientfactory.DISTRUSTED).
       - dependency-name: "certifi"
+
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build"
+    groups:
+      pre-commit:
+        patterns: ["*"]
