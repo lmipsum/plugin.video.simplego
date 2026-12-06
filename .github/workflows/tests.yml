@@ -8,7 +8,7 @@ on:
       - "LICENSE.txt"
   # Every pull request, docs too: the rulesets require these checks, and one skipped never passes.
   pull_request:
-  # The build and release workflows run these checks first.
+  # The build workflow runs these checks first.
   workflow_call:
 
 permissions:
@@ -107,7 +107,7 @@ jobs:
 
   lint-actions:
     name: actionlint (the workflows)
-    # The release and Kodi submit workflows run by hand and rarely: a mistake in them shows here,
+    # The release and Kodi submit workflows run rarely: a mistake in them shows here,
     # not halfway through a release. Shell blocks are checked with shellcheck too.
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -1,0 +1,49 @@
+name: news
+
+# The release pull request (release.yml) gets the version's news in addon.xml from
+# scripts/update_news.py, committed as the release app: a push with the workflow's own token
+# would start no checks on it. A run that finds the news written already commits nothing.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref }}
+
+jobs:
+  news:
+    # A name ending in [bot] is GitHub's own: no user opens a pull request under it.
+    if: startsWith(github.head_ref, 'release-please--') && endsWith(github.event.pull_request.user.login, '[bot]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ steps.token.outputs.token }}
+          fetch-depth: 0 # the tags: the news are the commits since the last version
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Write the news
+        run: python scripts/update_news.py
+      - name: Commit the news
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          BOT: ${{ steps.token.outputs.app-slug }}[bot]
+        run: |
+          if git diff --quiet -- addon.xml; then
+            exit 0
+          fi
+          git config user.name "$BOT"
+          git config user.email "$(gh api "users/$BOT" --jq .id)+$BOT@users.noreply.github.com"
+          git commit -q -m "build: the news for $(python scripts/build_zip.py version)" -- addon.xml
+          git push -q

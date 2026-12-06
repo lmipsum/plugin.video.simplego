@@ -68,8 +68,9 @@ bot (`kdk compare` against the base), hints too; what the base already has does 
 
 ## Releases
 
-On `dev`, raise the version in `addon.xml` and run `python scripts/update_news.py` (the news from the
-`feat:` and `fix:` commits since the last release), in one pull request. Merge `dev` into `main` with a
-pull request, then run the *release* workflow on `main`: it tags the commit and publishes the zip, its
-notes the version's news.
+Merge `dev` into `main` with a pull request. release-please keeps a release pull request open on `main`
+with the next version from the commit types, and the *news* workflow writes the version's news into its
+`addon.xml` (the `feat:` and `fix:` commits since the last release). Merging it tags `vX.Y.Z` and
+publishes the release: the zip, its notes the version's news. To submit a version to Kodi's official
+repository, run the *kodi-submit* workflow with its tag.
 To try a branch on a device first, run the *build* workflow on it and take the zip from its artifacts.

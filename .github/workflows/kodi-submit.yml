@@ -1,8 +1,8 @@
 name: kodi-submit
 
 # Opens a pull request to Kodi's official repository (xbmc/repo-plugins, nexus: Kodi 20 and newer)
-# with the add-on as of `ref`, from a fork under the token owner's account. Run from the release
-# workflow (its submit_to_kodi input), or by hand for a released version:
+# with the add-on as of `ref`, from a fork under the token owner's account. Run by hand for a released
+# version worth an update (https://kodi.wiki/view/Add-on_rules#Updates):
 # `gh workflow run kodi-submit.yml --ref main -f ref=v1.2.3`.
 # The submitter packs `git archive`: .gitattributes keeps everything but the add-on itself out.
 # Secrets of the production environment (deployment branches: main only): KODI_SUBMIT_TOKEN
@@ -13,11 +13,6 @@ on:
       ref:
         description: "What to submit: a version tag (vX.Y.Z), or main"
         required: true
-  workflow_call:
-    inputs:
-      ref:
-        required: true
-        type: string
 
 permissions:
   contents: read
