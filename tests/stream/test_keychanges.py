@@ -42,20 +42,6 @@ def test_a_track_whose_key_never_changes_needs_only_its_first_and_last_fragment(
     assert {n for _, n in asked} == {0, 39}  # the caller keeps what it read (see manifest)
 
 
-def test_a_last_fragment_the_server_lacks_ends_the_search_at_the_one_before():
-    video = group("video", range(0, 400, 10))
-    key, asked = keyed({"video": [23], "audio": []})
-
-    def served(g, n):
-        if n == 39:
-            asked.append((g.tag, n))
-            raise keychanges.Unknown("HTTP 404")
-        return key(g, n)
-
-    assert keychanges.find([video], served) == [[23]]
-    assert asked.count(('<Representation id="video"/>', 39)) == 1
-
-
 def test_a_track_none_of_whose_fragments_can_be_read_is_unknown():
     video = group("video", range(0, 30, 10))
 

@@ -156,7 +156,10 @@ class Personal:
         :param info: id, program_id, media_id, start_time, end_time and station_id (see streamsession.bookmark_info)
         :return: the provider's answer
         """
-        body = dict(info, time_seconds=round(seconds, 3), runtime_seconds=int(runtime))
+        runtime = int(runtime)
+        # At the end the player's time passes its total time, which the provider refuses (HTTP 400,
+        # "Time seconds should not be greater than Run time seconds", seen 2026-12-14).
+        body = dict(info, time_seconds=round(min(seconds, runtime), 3), runtime_seconds=runtime)
         answer = self._auth.call("/details/bookmarks/CATCHUP/v3", "PLAYER", "SET_BOOKMARK", method="PUT", body=body)
         self._forget(BOOKMARKS_PREFIX)
         return answer
