@@ -85,7 +85,7 @@ def _open(client, channel, programme, laps):
 
 
 def _start_position(client, stream, ahead, ask_resume):
-    """Set the stream's start_offset (where the add-on seeks to) and return where playback starts (seconds).
+    """Set the stream's start_offset (where Kodi starts it, see playitem) and return where playback starts (seconds).
 
     :param ahead: the thread fetching the saved positions (see _positions_ahead), or None
     :param ask_resume: see resume_offset
@@ -307,7 +307,6 @@ class Session:
         self.stream = stream
         self.session = stream["session"]
         self.bookmark = stream.get("bookmark")
-        self.start_offset = stream.get("start_offset") or 0
         self.created = time.time()
         self.started = False
         self.last_beacon = self.saved = self.created
@@ -423,11 +422,6 @@ class Session:
             except RuntimeError:
                 pass
         self._key_follower.follow(self.position, player, now)
-
-    def seek_to_start(self, player):
-        """Seek to where playback should start (where it was left off); its part's keys are already declared."""
-        if self.start_offset:
-            player.seekTime(self.start_offset)
 
     def close(self, keep_proxy=False):
         """Stop the proxies, save the last position, release the session (best effort).

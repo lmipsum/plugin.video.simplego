@@ -48,9 +48,6 @@ class Session:
     def tick(self, player, now=None, own=True):
         self.ticks.append(own)
 
-    def seek_to_start(self, player):
-        pass
-
 
 @pytest.fixture
 def service(kodi, monkeypatch):

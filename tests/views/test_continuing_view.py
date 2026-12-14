@@ -153,8 +153,9 @@ def test_a_continue_watching_row_resumes_plays_from_the_beginning_or_resets_its_
     pick(0)  # resume: there, without asking again
     assert len(menus[0]) == 3 and "0:16:25" in menus[0][0]
     assert ran[0].startswith("PlayMedia(") and "~continue" in ran[0].replace("%7E", "~")
+    assert ran[0].endswith(",noresume)")  # Kodi's own resume question does not follow the pick
     pick(1)  # from the beginning
-    assert "~start" in ran[0].replace("%7E", "~")
+    assert "~start" in ran[0].replace("%7E", "~") and ran[0].endswith(",noresume)")
     pick(2)  # reset: the delete, then the list again, the row kept greyed out
     assert calls == [("delete", [mark["id"]])] and ran == ["Container.Refresh"]
     assert continuelist.rows([]) == [(dict(mark, title="Film", time_seconds=985, bookmark_type="Catchup"), "removed")]

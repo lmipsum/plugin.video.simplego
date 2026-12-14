@@ -177,7 +177,9 @@ class ContinueViews:
         choice = xbmcgui.Dialog().contextmenu(choices)
         if choice in (0, 1):
             tail = guidedata.continued if choice == 0 else guidedata.from_beginning
-            xbmc.executebuiltin("PlayMedia(%s)" % self._call.url(**self._continue_play(tail(self._call.params["programme"]))))
+            # "noresume": the pick has answered; Kodi asks again otherwise, when it kept a position for the address.
+            url = self._call.url(**self._continue_play(tail(self._call.params["programme"])))
+            xbmc.executebuiltin("PlayMedia(%s,noresume)" % url)
         elif choice == 2:
             self._reset_position()
         return None

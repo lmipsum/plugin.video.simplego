@@ -187,15 +187,12 @@ class PlayService:
                 self._wake.playing(newest.stream["channel"] if live else None)
             else:
                 # Something else is playing now (another add-on, a file).
-                old, self._sessions, newest = self._sessions, [], None
+                old, self._sessions = self._sessions, []
                 self._wake.playing(None)
                 unmark = True
         if unmark:
             _unmark_playing(self._full_screen)
         self._close(old)
-        if newest:
-            # Kodi takes no start offset from an IPTV Simple or resolved plugin item, so seek instead.
-            newest.seek_to_start(self._player)
 
     def on_stopped(self):
         """Handle a playback stop: close the sessions that were playing; the last one's proxy sleeps."""
