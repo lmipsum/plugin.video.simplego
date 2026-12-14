@@ -11,6 +11,7 @@ from resources.lib import provider
 from resources.lib.login import loginstate
 from resources.lib.service import playservice
 from resources.lib.tv import exportprogress
+from resources.lib.tv import fileserver
 from resources.lib.tv import iptvfiles
 from resources.lib.tv import kodipvr
 from resources.lib.util import pluginbusy
@@ -144,13 +145,17 @@ class ExportSchedule:
             self.asked = self.asked or self._changed(kodipvr.settings_fingerprint(days))
         hours = kodipvr.refresh_hours()
         self.due = self.due or (hours > 0 and time.time() - self.last >= hours * HOUR)
+        # IPTV Simple asked for files not written yet (its source just added, or exported before
+        # the file server or on another port): once per ask, so a failed export is tried again
+        # only when it asks again.
+        self.due = self.due or (fileserver.last_read() > self.last and not kodipvr.files_written())
         # Logged in or out: the guide switches between the public and the subscriber's.
         if home.getProperty(kodiutil.LOGIN_CHANGED):
             home.clearProperty(kodiutil.LOGIN_CHANGED)
             clientfactory.forget_shared_client()
             threading.Thread(target=_show_login_state, daemon=True).start()
             self.asked = True
-        if not kodipvr.enabled():
+        if not kodipvr.in_use():
             self.asked = self.due = False
 
     def _changed(self, fingerprint):
@@ -200,14 +205,41 @@ class RoundTimes:
         return "; ".join(parts) or "none"
 
 
-def run():
-    """Run the service until Kodi exits."""
+class ServedFiles:
+    """The file server's port, following the setting, and the settings' rows showing it (see kodipvr.show_state).
+
+    :param files: the fileserver.FileServer the service started
+    """
+
+    def __init__(self, files):
+        self.files = files
+        self.port = files.port or fileserver.setting_port()  # the one asked for, taken or not
+        self.read = fileserver.last_read()
+        kodipvr.show_state(files.port)
+
+    def look(self):
+        """Serve on a port newly set, and show when IPTV Simple read the playlist since the last look."""
+        port, read = fileserver.setting_port(), fileserver.last_read()
+        if port != self.port:
+            self.port = port
+            self.files.serve(port)
+        elif read == self.read:
+            return
+        self.read = read
+        kodipvr.show_state(self.files.port)
+
+
+def run(files):
+    """Run the service until Kodi exits.
+
+    :param files: the fileserver.FileServer, started before the service's imports (see service.py)
+    """
     monitor = _Monitor()
     # Playback first: channels switch fast from the start; the account check may take a while.
     player = playservice.PlayService().start()
     monitor.on_power = player.on_power
     schedule = ExportSchedule()
-    kodipvr.show_state()  # the settings' TV menu row: its state, also after an update
+    served = ServedFiles(files)
     account_checked = 0
     ready_looked = time.time() - READY_EVERY + FIRST_DELAY  # not while Kodi starts
     rounds = RoundTimes()
@@ -222,6 +254,7 @@ def run():
                     ready_looked = time.time()
                     threading.Thread(target=_get_ready, daemon=True).start()
                 player.tick()
+                served.look()
                 schedule.look(monitor)
                 schedule.export_if_wanted()
             except Exception as e:  # noqa: BLE001 - one round's failure must not end the service
@@ -231,3 +264,4 @@ def run():
                 break
     finally:
         player.stop()
+        files.stop()

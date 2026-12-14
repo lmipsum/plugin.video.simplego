@@ -1,6 +1,6 @@
-"""Kodi TV (PVR) files for IPTV Simple: an M3U playlist, an XMLTV guide and the genre maps.
+"""Kodi TV (PVR) files for IPTV Simple: an M3U playlist, an XMLTV guide and the genre map.
 
-IPTV Simple's own instance that reads them is iptvsimple's.
+IPTV Simple reads them from fileserver.
 """
 
 import contextlib
@@ -15,13 +15,11 @@ from xml.sax.saxutils import quoteattr
 
 from resources.lib.data import guidedata
 from resources.lib.data import infopages
+from resources.lib.tv import tvfiles
 from resources.lib.util import atomicfile
 
-INSTANCE_NAME = "Simple GO"
-OUT_DIR = "iptv"
-PLAYLIST = "channels.m3u"
-# IPTV Simple reads gzipped XMLTV; a few days of guide shrink to a tenth.
-GUIDE = "epg.xml.gz"
+# The channels' group in Kodi's TV.
+GROUP = "Simple GO"
 # What the files were last written from (see export): an export with nothing new rewrites nothing.
 STATE = "export.json"
 # Each guide block's XMLTV, kept between exports (see _Guide).
@@ -36,15 +34,6 @@ class Cancelled(Exception):
     """Raised by an export's progress callback to stop it; the previous files stay."""
 
 
-# Its content follows the "colours" setting: IPTV Simple reads it again at each refresh of the
-# source, so a switch shows with no restart (it does not read a changed instance file).
-GENRE_MAP = "genres.xml"
-# Instances made before 0.8.158 point at this one; it gets the same content.
-GENRE_MAP_PLAIN = "genres-plain.xml"
-# The files IPTV Simple reads.
-OUTPUT_FILES = (GUIDE, PLAYLIST, GENRE_MAP, GENRE_MAP_PLAIN)
-
-
 # Too broad to colour by when a programme has a more telling category; listed last.
 BROAD_GENRES = ("Sorozatok", "Családi", "Egyéb")
 
@@ -56,9 +45,8 @@ def genre_map(colours=True):
     return '<?xml version="1.0" encoding="UTF-8"?>\n<genres>\n  <name>Simple GO</name>\n%s</genres>\n' % rows
 
 
-def _write_genre_maps(out, colours):
-    for name in (GENRE_MAP, GENRE_MAP_PLAIN):
-        atomicfile.write(os.path.join(out, name), genre_map(colours))
+def _write_genre_map(out, colours):
+    atomicfile.write(os.path.join(out, tvfiles.GENRE_MAP), genre_map(colours))
 
 
 def epg_id(channel):
@@ -69,7 +57,7 @@ def epg_id(channel):
 def _groups(channel):
     # IPTV Simple splits group-title on ";": the add-on's group, extra groups, then one per category.
     names = list(channel.get("groups") or []) + list(channel.get("genres") or [])
-    return ";".join([INSTANCE_NAME] + [g.replace(";", ",") for g in names])
+    return ";".join([GROUP] + [g.replace(";", ",") for g in names])
 
 
 def _xmltv_time(iso):
@@ -92,11 +80,23 @@ def _catchup(channel, plugin_url):
     return ' catchup="default" catchup-days="-1" catchup-source="%s"' % source
 
 
+def written(out_dir, guide_url=""):
+    """Return whether every file IPTV Simple reads is in out_dir, the playlist naming this guide address.
+
+    A playlist exported before the file server names none (see _playlist_header).
+    """
+    if not all(os.path.exists(os.path.join(out_dir, name)) for name in tvfiles.OUTPUT_FILES):
+        return False
+    with open(os.path.join(out_dir, tvfiles.PLAYLIST), encoding="utf-8") as f:
+        return f.readline().rstrip("\n") == _playlist_header(guide_url)
+
+
 def export(
     client,
     channels,
     profile_dir,
     plugin_url,
+    guide_url="",
     past_days=1,
     days_ahead=7,
     info_types=(),
@@ -108,6 +108,7 @@ def export(
 ):
     """Write the playlist and guide.
 
+    :param guide_url: where IPTV Simple reads the guide (see fileserver), named in the playlist
     :param block_dir: where the guide blocks are kept between uses (see provider.guide)
     :param info_types: the programme types ("movie", "series", "other") to add the
         cast to, from the programmes' info pages (see infopages.info_for)
@@ -119,7 +120,7 @@ def export(
     :param colours: the genre mapping (see genre_map); written even when nothing else changed
     :return: (channel count, programme count)
     """
-    out = os.path.join(profile_dir, OUT_DIR)
+    out = os.path.join(profile_dir, tvfiles.OUT_DIR)
     os.makedirs(out, exist_ok=True)
     stats = {} if stats is None else stats
     report = progress or (lambda stage, done=0, total=0: None)
@@ -151,16 +152,16 @@ def export(
     guide = _Guide(out, by_station, pages, info_types)
     keys = [guide.key(*block, cast_keys=block_keys[i][0] if block_keys else ()) for i, block in enumerate(blocks)]
     # Unchanged input: no rewrite, so IPTV Simple has nothing new to read.
-    key = _digest([channels, keys, plugin_url(action="play", id="", media="")])
+    key = _digest([channels, keys, plugin_url(action="play", id="", media=""), guide_url])
     last = _read_state(out)
-    if last.get("key") == key and all(os.path.exists(os.path.join(out, name)) for name in OUTPUT_FILES):
+    if last.get("key") == key and written(out, guide_url):
         # A "colours" switch changes only the genre mapping, so it is written even then.
-        _write_genre_maps(out, colours)
+        _write_genre_map(out, colours)
         stats.update(write=time.monotonic() - started, unchanged=True)
         return len(channels), last["programmes"]
     count = 0
     # Written block by block: a week's guide is never all in memory at once.
-    with atomicfile.writer(os.path.join(out, GUIDE)) as add:
+    with atomicfile.writer(os.path.join(out, tvfiles.GUIDE)) as add:
         head = ['<?xml version="1.0" encoding="UTF-8"?>', '<tv generator-info-name="plugin.video.simplego">']
         add("\n".join(head + [_channel_xml(c) for c in channels]) + "\n")
         for done, (block, block_key) in enumerate(zip(blocks, keys), 1):
@@ -175,8 +176,8 @@ def export(
         guide.drop_unused()
         stats["rendered"] = guide.rendered
         report("compress")
-    atomicfile.write(os.path.join(out, PLAYLIST), _playlist(channels, plugin_url))
-    _write_genre_maps(out, colours)
+    atomicfile.write(os.path.join(out, tvfiles.PLAYLIST), _playlist(channels, plugin_url, guide_url))
+    _write_genre_map(out, colours)
     atomicfile.write(os.path.join(out, STATE), json.dumps({"key": key, "programmes": count}))
     stats["write"] = time.monotonic() - started
     return len(channels), count
@@ -294,13 +295,16 @@ def _channel_xml(c):
     )
 
 
-def _playlist(channels, plugin_url):
-    """Return the M3U playlist of the channels."""
-    m3u = ["#EXTM3U"]
+def _playlist(channels, plugin_url, guide_url):
+    """Return the M3U playlist of the channels.
+
+    IPTV Simple takes the guide's address from x-tvg-url when its own guide setting is empty.
+    """
+    m3u = [_playlist_header(guide_url)]
     # IPTV Simple orders groups as it meets them: an #EXTGRP line puts ours and the extra ones
     # first; the empty one after it stops it applying to channels.
     extra = list(dict.fromkeys(g for c in channels for g in c.get("groups") or []))
-    m3u += ["#EXTGRP:%s" % ";".join([INSTANCE_NAME] + [g.replace(";", ",") for g in extra]), "#EXTGRP:"]
+    m3u += ["#EXTGRP:%s" % ";".join([GROUP] + [g.replace(";", ",") for g in extra]), "#EXTGRP:"]
     for c in channels:
         m3u.append(
             '#EXTINF:-1 tvg-id="%s" tvg-chno="%s" tvg-name="%s" tvg-logo="%s" group-title="%s"%s%s,%s'
@@ -317,6 +321,11 @@ def _playlist(channels, plugin_url):
         )
         m3u.append(plugin_url(action="play", id=c["id"], media=c["media_id"]))
     return "\n".join(m3u) + "\n"
+
+
+def _playlist_header(guide_url):
+    """Return the playlist's first line; IPTV Simple takes the guide's address from it (see _playlist)."""
+    return '#EXTM3U x-tvg-url="%s"' % guide_url if guide_url else "#EXTM3U"
 
 
 def _digest(content):

@@ -13,6 +13,7 @@ from kodiside import GuideClient
 from resources.lib.data import guidedata
 from resources.lib.data import infopages
 from resources.lib.tv import iptvfiles
+from resources.lib.tv import tvfiles
 
 CHANNELS = [
     {
@@ -67,12 +68,12 @@ def _channel_lines(tmp_path):
 
 
 def _guide_text(tmp_path):
-    with gzip.open(str(tmp_path / "iptv" / iptvfiles.GUIDE)) as f:
+    with gzip.open(str(tmp_path / "iptv" / tvfiles.GUIDE)) as f:
         return f.read().decode("utf-8")
 
 
 def _guide_root(tmp_path):
-    with gzip.open(str(tmp_path / "iptv" / iptvfiles.GUIDE)) as f:
+    with gzip.open(str(tmp_path / "iptv" / tvfiles.GUIDE)) as f:
         return ET.parse(f).getroot()
 
 
@@ -89,6 +90,24 @@ def test_export_writes_the_playlist(tmp_path):
     assert 'group-title="Simple GO"' in m3u[3]
     assert m3u[2] == "plugin://plugin.video.simplego/?action=play&id=11&media=LIVE$11"
     assert 'radio="true"' in m3u[3] and 'radio="true"' not in m3u[1]
+
+
+def test_the_playlist_names_the_guides_address_and_a_new_one_rewrites_it(tmp_path):
+    guide = "http://127.0.0.1:52100/epg.xml.gz"
+    iptvfiles.export(_client(), CHANNELS, str(tmp_path), plugin_url, guide_url=guide)
+    assert _channel_lines(tmp_path)[0] == '#EXTM3U x-tvg-url="%s"' % guide
+    stats = {}
+    iptvfiles.export(_client(), CHANNELS, str(tmp_path), plugin_url, guide_url=guide.replace("52100", "52101"), stats=stats)
+    assert not stats.get("unchanged") and "52101" in _channel_lines(tmp_path)[0]
+
+
+def test_files_exported_before_the_file_server_count_as_not_written(tmp_path):
+    guide = "http://127.0.0.1:52100/epg.xml.gz"
+    out = str(tmp_path / "iptv")
+    iptvfiles.export(_client(), CHANNELS, str(tmp_path), plugin_url)  # no guide address in the playlist
+    assert iptvfiles.written(out) and not iptvfiles.written(out, guide)
+    iptvfiles.export(_client(), CHANNELS, str(tmp_path), plugin_url, guide_url=guide)
+    assert iptvfiles.written(out, guide)
 
 
 def test_export_writes_the_guide(tmp_path):
@@ -109,7 +128,7 @@ def test_export_writes_the_guide(tmp_path):
 def _export_twice(tmp_path, channels=CHANNELS):
     """Export, make the guide look written a second earlier, export again with these channels; the stats, the guide's time."""
     iptvfiles.export(_client(), CHANNELS, str(tmp_path), plugin_url)
-    guide = tmp_path / "iptv" / iptvfiles.GUIDE
+    guide = tmp_path / "iptv" / tvfiles.GUIDE
     earlier = guide.stat().st_mtime_ns - 10**9
     os.utime(str(guide), ns=(earlier, earlier))
     stats = {}
@@ -119,7 +138,7 @@ def _export_twice(tmp_path, channels=CHANNELS):
 
 def test_an_export_with_nothing_new_rewrites_nothing(tmp_path):
     stats, earlier = _export_twice(tmp_path)
-    assert stats.get("unchanged") and (tmp_path / "iptv" / iptvfiles.GUIDE).stat().st_mtime_ns == earlier
+    assert stats.get("unchanged") and (tmp_path / "iptv" / tvfiles.GUIDE).stat().st_mtime_ns == earlier
 
 
 def test_an_export_with_a_channel_renamed_writes_the_guide_again(tmp_path):
@@ -189,7 +208,7 @@ def test_genre_map_and_category_order(tmp_path):
         ]
     }
     iptvfiles.export(_client(progs), CHANNELS[:1], str(tmp_path), plugin_url)
-    mapping = ET.parse(str(tmp_path / "iptv" / iptvfiles.GENRE_MAP)).getroot()
+    mapping = ET.parse(str(tmp_path / "iptv" / tvfiles.GENRE_MAP)).getroot()
     ids = {g.text: int(g.get("genreId"), 16) for g in mapping.findall("genre")}
     assert ids["Vígjáték"] == 0x14 and ids["Labdarúgás"] == 0x43 and ids["Hír- és politikai műsorok"] == 0x20
     prog = _guide_root(tmp_path).find("programme")
@@ -202,13 +221,12 @@ def test_the_guide_without_category_colours_has_a_mapping_of_its_own():
 
 
 def test_the_colours_switch_rewrites_the_genre_mapping_even_with_the_guide_unchanged(tmp_path):
-    # IPTV Simple reads the mapping again at its next refresh; instances made before 0.8.158 read the plain one.
+    # IPTV Simple reads the mapping again at its next refresh.
     iptvfiles.export(_client(), CHANNELS[:1], str(tmp_path), plugin_url)
     stats = {}
     iptvfiles.export(_client(), CHANNELS[:1], str(tmp_path), plugin_url, stats=stats, colours=False)
     assert stats["unchanged"]
-    for name in (iptvfiles.GENRE_MAP, iptvfiles.GENRE_MAP_PLAIN):
-        assert (tmp_path / "iptv" / name).read_text(encoding="utf-8") == iptvfiles.genre_map(colours=False)
+    assert (tmp_path / "iptv" / tvfiles.GENRE_MAP).read_text(encoding="utf-8") == iptvfiles.genre_map(colours=False)
 
 
 @pytest.mark.parametrize(
