@@ -23,6 +23,10 @@ class Unknown(Exception):
     """A fragment needed to find a key change could not be read."""
 
 
+class Missing(Unknown):
+    """The server has no such fragment (HTTP 404)."""
+
+
 def groups(asets, mpd_url):
     """Return the encrypted track groups of a manifest's adaptation sets, with their timelines."""
     out = []
@@ -70,8 +74,7 @@ def _fits(track_groups, hint):
 
 def search(group, key):
     """Return the indexes of a group's segments that start a new key, by binary search."""
-    out, low = [], 0
-    high = _last_readable(group, key, low)
+    out, low, high = [], 0, len(group.segments) - 1
     while key(group, low)[1] != key(group, high)[1]:
         first, a, b = key(group, low)[1], low, high
         while b - a > 1:
@@ -83,25 +86,6 @@ def search(group, key):
         out.append(b)
         low = b
     return out
-
-
-def _last_readable(group, key, low):
-    """Return the index of a group's last fragment the server has, not below `low`.
-
-    A static manifest may list a closing fragment the server lacks (seen 2026-12-14:
-    a programme's last 2 s, HTTP 404); the search then ends at the one before.
-
-    :raises Unknown: no fragment from `low` on can be read
-    """
-    high = len(group.segments) - 1
-    while True:
-        try:
-            key(group, high)
-            return high
-        except Unknown:
-            if high <= low:
-                raise
-            high -= 1
 
 
 def near(group, key, times):

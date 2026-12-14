@@ -152,6 +152,12 @@ def test_a_position_is_saved_rounded_to_the_millisecond(tmp_path, monkeypatch):
     assert call.body == dict(info, time_seconds=621.473, runtime_seconds=7920)
 
 
+def test_a_position_past_the_end_is_saved_as_the_end(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch, lambda path: {})
+    client.personal.set_bookmark({"id": "1095_A_B"}, 13320.4, 13320.0)  # the player's time at the end
+    assert calls[-1].body == {"id": "1095_A_B", "time_seconds": 13320, "runtime_seconds": 13320}
+
+
 def test_a_programme_started_from_the_shown_list_asks_no_positions_again(tmp_path, monkeypatch):
     shown = [{"id": "a", "bookmark_type": "Catchup"}, {"id": "v", "bookmark_type": "Vod"}]
     client, calls = _client(tmp_path, monkeypatch, lambda path: {"bookmarks": shown})
