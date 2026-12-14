@@ -18,7 +18,7 @@ restrictions on your account.
 
 ## Where to watch
 
-In the add-on's own lists under *Add-ons → Video add-ons*, and, once switched on in *Settings → TV menu*,
+In the add-on's own lists under *Add-ons → Video add-ons*, and, once set up in IPTV Simple Client,
 in Kodi's TV section with its programme guide (see [Kodi TV](#kodi-tv)). The two work side by side.
 
 *Settings → General* applies to both: the guide's category colours, and the cast on the
@@ -71,15 +71,23 @@ The login lasts about a year. The add-on never sees your password, only the logi
 
 ## Kodi TV
 
-*Settings → TV menu → Show in the TV menu* (Off → On) puts the channels and the guide into Kodi's TV
-as a *Simple GO* add-on configuration of IPTV Simple Client. Kodi first offers to install or enable
-IPTV Simple Client if needed; the add-on then adds the configuration, disabled, and opens IPTV Simple
-Client's add-on configurations, where you enable it and Kodi starts it, with no restart. Switching it
-back off opens them again, to remove it there. The guide covers the days Kodi's own guide shows
-(*Settings → PVR & Live TV → Guide*), and the add-on refreshes it in the background: on its schedule
-(*Refresh*), and right after you change something that affects it. IPTV Simple Client reads the new
-files at its next refresh of the configuration (hourly to start with, changeable there);
-*Settings → PVR & Live TV → Guide → Clear data* shows them at once.
+The add-on serves the channels and the guide on this device to PVR IPTV Simple Client, which shows them
+in Kodi's TV section. *Settings → TV menu → Set up the TV menu…* shows these steps and opens its
+add-on configurations.
+
+1. Install *Add-ons → Install from repository → PVR clients → PVR IPTV Simple Client*.
+2. In its add-on configurations, add one:
+   - *General*: name *Simple GO*; *Location* *Remote path (Internet address)*; *M3U playlist URL*
+     `http://127.0.0.1:52100/channels.m3u`; *Auto refresh mode* *Repeated refresh*, *Refresh interval* 60.
+   - *Catchup*: *Enable catchup* on.
+   - Optional, for the genres' colours and names: *Genres*: *Use genre text from XMLTV when mapping
+     genres* on; *Location* *Remote path (Internet address)*; *Genres URL* `http://127.0.0.1:52100/genres.xml`.
+3. To remove it, disable or remove the configuration there.
+
+The settings' *TV menu* row shows when IPTV Simple Client last read the channels. The add-on exports
+only while it does, on its schedule (*Refresh*) and right after a change that affects the files. The
+guide covers the days Kodi's own guide shows (*Settings → PVR & Live TV → Guide*). *Port* (52100)
+changes the addresses above.
 
 ## Devices
 

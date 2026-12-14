@@ -166,3 +166,13 @@ def test_another_bad_request_is_a_plain_api_error():
     with pytest.raises(provider.ApiError) as e:
         core.answer(Answer(1234), "GET", "/epg/channel")
     assert not isinstance(e.value, provider.errors.ClientRefusedError)
+
+
+@pytest.mark.parametrize(
+    ("cache_control", "seconds"),
+    [("public, max-age=900", 900), ("max-age=0", 0), ("no-store", None), (None, None)],
+)
+def test_a_responses_max_age_is_read_from_its_cache_control(cache_control, seconds):
+    from providerfakes import Answer
+
+    assert core.max_age(Answer(headers={"Cache-Control": cache_control} if cache_control else {})) == seconds

@@ -173,6 +173,9 @@ class Dialog:
         LOG.append((message, "ok"))
         return True
 
+    def textviewer(self, heading, text, usemono=False):
+        LOG.append((text, "textviewer"))
+
     def notification(self, heading, message, icon=None, time=5000, sound=True):
         LOG.append((message, "notification"))
 

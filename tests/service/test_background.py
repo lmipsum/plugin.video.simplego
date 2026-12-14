@@ -3,6 +3,15 @@
 import time
 
 from resources.lib import kodiutil
+from resources.lib.tv import fileserver
+
+
+def _read_by_iptv_simple(kodi, monkeypatch, files_written=True):
+    """IPTV Simple asked for our playlist a minute ago; the export's files are there or not."""
+    from resources.lib.service import background
+
+    kodi.PROPERTIES[fileserver.READ_PROPERTY] = str(int(time.time()) - 60)
+    monkeypatch.setattr(background.kodipvr, "files_written", lambda: files_written)
 
 
 def test_a_change_made_elsewhere_exports_once_the_settings_dialog_is_closed(kodi, monkeypatch):
@@ -10,7 +19,8 @@ def test_a_change_made_elsewhere_exports_once_the_settings_dialog_is_closed(kodi
 
     started = []
     monkeypatch.setattr(background, "_export", lambda progress: started.append(type(progress).__name__))
-    kodi.SETTINGS.update(pvr_enabled=True, pvr_interval=0, pvr_last_at=str(int(time.time())))
+    _read_by_iptv_simple(kodi, monkeypatch)
+    kodi.SETTINGS.update(pvr_interval=0, pvr_last_at=str(int(time.time())))
     schedule = background.ExportSchedule()
     monitor = background._Monitor()
     kodi.PROPERTIES[kodiutil.EXPORT_REQUEST] = "1"  # the favourites changed, say
@@ -34,7 +44,8 @@ def test_the_schedule_exports_silently_and_a_login_change_visibly(kodi, monkeypa
     monkeypatch.setattr(background, "_show_login_state", lambda: None)
     monkeypatch.setattr(background.clientfactory, "forget_shared_client", lambda: forgotten.append(True))
     # Refreshed every hour, last two hours ago: due.
-    kodi.SETTINGS.update(pvr_enabled=True, pvr_interval=1, pvr_last_at=str(int(time.time()) - 7200))
+    _read_by_iptv_simple(kodi, monkeypatch)
+    kodi.SETTINGS.update(pvr_interval=1, pvr_last_at=str(int(time.time()) - 7200))
     schedule = background.ExportSchedule()
     monitor = background._Monitor()
     schedule.look(monitor)
@@ -57,18 +68,62 @@ def test_the_schedule_exports_silently_and_a_login_change_visibly(kodi, monkeypa
     assert kodiutil.LOGIN_CHANGED not in kodi.PROPERTIES
 
 
-def test_without_kodi_tv_set_up_nothing_is_exported(kodi, monkeypatch):
+def test_unread_by_iptv_simple_nothing_is_exported(kodi, monkeypatch):
     from resources.lib.service import background
 
     started = []
     monkeypatch.setattr(background, "_export", lambda progress: started.append(progress))
-    kodi.SETTINGS.update(pvr_enabled=False, pvr_interval=1, pvr_last_at="0")
+    monkeypatch.setattr(background.kodipvr, "files_written", lambda: False)
+    kodi.SETTINGS.update(pvr_interval=1, pvr_last_at="0")
     schedule = background.ExportSchedule()
     kodi.PROPERTIES[kodiutil.LOGIN_CHANGED] = "1"
     monkeypatch.setattr(background.threading, "Thread", lambda **kwargs: type("T", (), {"start": lambda self: None})())
     schedule.look(background._Monitor())
     schedule.export_if_wanted()
     assert started == []
+
+
+def test_files_iptv_simple_asks_for_before_the_first_export_are_exported_once_per_ask(kodi, monkeypatch):
+    from resources.lib.service import background
+
+    started = []
+    monkeypatch.setattr(background, "_export", lambda progress: started.append(type(progress).__name__))
+    kodi.SETTINGS.update(pvr_interval=0, pvr_last_at="0")
+    schedule = background.ExportSchedule()
+    monitor = background._Monitor()
+    _read_by_iptv_simple(kodi, monkeypatch, files_written=False)
+    schedule.last = time.time() - 3600  # long before the ask
+    schedule.look(monitor)
+    schedule.export_if_wanted()
+    schedule.exporting.join()
+    assert started == ["Progress"]
+    schedule.look(monitor)  # the export failed: the files are still missing
+    schedule.export_if_wanted()
+    assert started == ["Progress"]  # not again until IPTV Simple asks again
+
+
+def test_the_file_server_follows_the_port_setting_and_its_rows_show_the_reads(kodi, monkeypatch):
+    from resources.lib.service import background
+
+    class Files:
+        port = 52100
+
+        def serve(self, port):
+            self.port = None if port == 80 else port  # 80: taken
+
+    kodi.SETTINGS.update(pvr_port=52100)
+    served = background.ServedFiles(Files())
+    assert kodi.SETTINGS["pvr_playlist_url"] == "http://127.0.0.1:52100/channels.m3u"
+    assert kodi.SETTINGS["tv_menu"] == kodiutil.string(30276)  # not read since Kodi started
+    kodi.PROPERTIES[fileserver.READ_PROPERTY] = str(int(time.time()))
+    served.look()
+    assert kodi.SETTINGS["tv_menu"].startswith(kodiutil.string(30275).split("%")[0])
+    kodi.SETTINGS["pvr_port"] = 52101
+    served.look()
+    assert served.files.port == 52101 and kodi.SETTINGS["pvr_genres_url"] == "http://127.0.0.1:52101/genres.xml"
+    kodi.SETTINGS["pvr_port"] = 80
+    served.look()
+    assert served.files.port is None and kodi.SETTINGS["tv_menu"] == kodiutil.string(30277) % 80
 
 
 def test_the_service_rounds_are_summed_up_once_an_hour(kodi):
