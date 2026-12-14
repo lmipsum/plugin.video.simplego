@@ -225,6 +225,12 @@ class Api:
         return answer(self.send(path, flow, step, params, method, body), method, path)
 
 
+def max_age(r):
+    """Return how many seconds the response stays good (its Cache-Control max-age); None if it does not say."""
+    found = re.search(r"max-age=(\d+)", r.headers.get("Cache-Control") or "")
+    return int(found.group(1)) if found else None
+
+
 def answer(r, method, path):
     """Return a bifrost response's JSON ({} if empty).
 
