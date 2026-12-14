@@ -3,9 +3,10 @@
 Such a programme plays in parts, one per key (see manifest.ManifestRewriter._key_changes).
 
 Keys are taken to change once per run, never back: a track's first and last
-fragment say whether its key changes, and a binary search finds where (a dozen
-fragment heads for a film). Other tracks change at the same moments, so two
-heads around each of the video's changes usually settle them.
+fragment (the last one the server has) say whether its key changes, and a
+binary search finds where (a dozen fragment heads for a film). Other tracks
+change at the same moments, so two heads around each of the video's changes
+usually settle them.
 """
 
 from collections import namedtuple
@@ -69,7 +70,8 @@ def _fits(track_groups, hint):
 
 def search(group, key):
     """Return the indexes of a group's segments that start a new key, by binary search."""
-    out, low, high = [], 0, len(group.segments) - 1
+    out, low = [], 0
+    high = _last_readable(group, key, low)
     while key(group, low)[1] != key(group, high)[1]:
         first, a, b = key(group, low)[1], low, high
         while b - a > 1:
@@ -81,6 +83,25 @@ def search(group, key):
         out.append(b)
         low = b
     return out
+
+
+def _last_readable(group, key, low):
+    """Return the index of a group's last fragment the server has, not below `low`.
+
+    A static manifest may list a closing fragment the server lacks (seen 2026-12-14:
+    a programme's last 2 s, HTTP 404); the search then ends at the one before.
+
+    :raises Unknown: no fragment from `low` on can be read
+    """
+    high = len(group.segments) - 1
+    while True:
+        try:
+            key(group, high)
+            return high
+        except Unknown:
+            if high <= low:
+                raise
+            high -= 1
 
 
 def near(group, key, times):

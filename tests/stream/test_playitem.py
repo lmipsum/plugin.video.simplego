@@ -3,6 +3,7 @@ import json
 from resources.lib import resolveditem
 from resources.lib.data import guidedata
 from resources.lib.stream import playitem
+from resources.lib.util import isotime
 
 STREAM = {"type": "dash", "user_agent": "Mozilla/5.0 (X)", "server_certificate": "CERT"}
 
@@ -105,3 +106,14 @@ def test_live_with_the_programme_on_air_keeps_the_logo_as_poster(kodi):
     details = guidedata.details({"description": "Híradó", "program_id": "ABC"})
     li = resolveditem.list_item(playitem.spec(dict(STREAM, logo="logo.png", details=details), "m", "l", 21))
     assert li.tag["Title"] == "Híradó" and li.art["poster"] == "logo.png"
+
+
+def test_a_programme_watched_back_from_where_it_was_left_off_starts_there_in_kodi(kodi):
+    programme = {"start": "2026-12-12T18:30:00Z", "end": isotime.stamp("2026-12-12T22:05:00Z")}
+    spec = playitem.spec(dict(STREAM, programme=programme, start_offset=9060.0), "m", "l", 21)
+    json.dumps(spec)
+    # Before the first picture: past a key change the stream holds only that part's keys.
+    assert resolveditem.list_item(spec).getVideoInfoTag()["ResumePoint"] == (9060.0, 12900)
+    for stream in (dict(STREAM, programme=programme, start_offset=0), STREAM):  # from its start, live
+        spec = playitem.spec(stream, "m", "l", 21)
+        assert spec["resume"] is None and "ResumePoint" not in resolveditem.list_item(spec).getVideoInfoTag()
