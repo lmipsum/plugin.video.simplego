@@ -38,9 +38,6 @@ class Session:
     def start(self):
         self.done.append("start")
 
-    def seek_to_start(self, player):
-        self.done.append("seek")
-
     def tick(self, player):
         self.done.append("tick")
 
@@ -66,7 +63,15 @@ def play(kodi, monkeypatch):
         started.append((channel, programme))
         return {"type": "dash"}, proxy
 
+    def start_vod(client, entry, station=None):
+        started.append((station, entry["start_time"]))
+        return {"type": "dash"}, proxy
+
     monkeypatch.setattr(streamsession, "start_stream", start_stream)
+    monkeypatch.setattr(streamsession, "start_vod", start_vod)
+    monkeypatch.setattr(
+        streamsession, "scheduled_title", lambda client, station, when=None: {"program_id": "fake_F", "start_time": when}
+    )
     monkeypatch.setattr(streamsession, "Session", Session)
     monkeypatch.setattr(playitem, "spec", lambda stream, manifest, licence, major: {"path": manifest})
     monkeypatch.setattr(resolveditem, "list_item", lambda spec: spec["path"])
@@ -152,7 +157,8 @@ def test_the_session_is_kept_while_our_stream_plays_then_closed(play, monkeypatc
     monkeypatch.setattr(views_play.xbmc, "Player", Player)
     assert views_play.xbmc is xbmc
     play("?action=play&id=C1&media=M1").do_play()
-    assert Session.last.done == ["start", "seek", "tick", "close"]
+    # No seek: Kodi starts at the item's resume point itself (see playitem._resume_point).
+    assert Session.last.done == ["start", "tick", "close"]
 
 
 def test_inputstream_adaptive_is_made_ready_before_a_stream_session_opens(play, kodi, monkeypatch):
@@ -178,3 +184,12 @@ def test_inputstream_adaptive_is_made_ready_before_a_stream_session_opens(play, 
     ready["answer"] = True
     p.do_play()
     assert len(p.started_streams) == 1
+
+
+def test_a_synthetic_channels_programme_plays_as_an_on_demand_title_and_marks_no_channel(play, kodi):
+    from resources.lib.service import quickplay
+
+    p = play("?action=vod&station=SYNTHETIC_12&start=2026-12-20T09:20:00Z")
+    p.do_vod()
+    assert p.started_streams == [("SYNTHETIC_12", "2026-12-20T09:20:00Z")]
+    assert p.resolved == [(True, "http://127.0.0.1/m.mpd")] and kodi.PROPERTIES[quickplay.PLAYING] == ""

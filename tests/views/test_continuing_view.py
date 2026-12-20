@@ -1,5 +1,6 @@
 """Continue watching: the rows and a row's click."""
 
+import pytest
 from kodiside import G
 from kodiside import continue_at
 
@@ -231,3 +232,175 @@ def test_an_expired_row_says_so_and_offers_its_removal_without_playing(kodi, mon
     ran = [m for m, kind in kodi.LOG if kind == "builtin"]
     assert asked and not any("PlayMedia" in m for m in ran)  # Kodi's own resume question has no chance to come
     assert len(ran) == 1 and "action=continue_remove" in ran[0] and "mark=" in ran[0]
+
+
+# An on-demand title's position, as the account listed it (a FilmKlub title of the synthetic channel, 2026-12-20).
+TITLE_MARK = {
+    "id": "hu001_99990014_SVOD201612_ForumHungary_62771SY",
+    "program_id": "fake_SVOD_Film_movie",
+    "title": "Kódjátszma",
+    "bookmark_type": "Video",
+    "time_seconds": 397,
+    "runtime_seconds": 6578,
+}
+
+
+def test_an_on_demand_titles_position_is_listed_after_the_active_airings_while_it_can_be_watched(kodi, monkeypatch):
+    import xbmcplugin
+
+    from resources.lib import plugin
+    from resources.lib.data import infopages
+
+    continue_at(monkeypatch)
+    added, urls = [], []
+    add = lambda handle, url, li, isFolder=False: added.append(li) or urls.append(url)  # noqa: E731
+    monkeypatch.setattr(xbmcplugin, "addDirectoryItem", add, raising=False)
+    monkeypatch.setattr(infopages, "pages_for", lambda client, keys, out_dir, full=True: {})
+    monkeypatch.setattr(channellist, "by_station", lambda client: {"1": {"id": "C1", "media_id": "M", "name": "Channel One"}})
+    airing = {"id": "1_2026-10-28T21:00:00Z_2026-10-28T23:00:00Z", "title": "Film", "program_id": "F-1"}
+    airing.update(time_seconds=600, runtime_seconds=7200)
+    watchable = {"fake_SVOD_Film_movie"}
+
+    class Client:
+        def bookmarks(self, details=False):
+            gone = dict(TITLE_MARK, id="hu001_8_SVOD_Old", program_id="fake_Old", title="Old")
+            return [TITLE_MARK, airing, gone]
+
+        def airings(self, item_id, kind="series"):
+            return [{"station_id": "1", "start_utc": "2026-10-28T21:00:00Z"}], []
+
+        def watch_action(self, program_id):
+            return {"video": {"id": "V"}} if program_id in watchable else None
+
+    monkeypatch.setattr(clientfactory, "make_client", Client)
+    plugin.Plugin(["plugin://plugin.video.simplego/", "1", "?action=continue"]).run()
+    assert [li.label for li in added[:2]] == ["Film", "Kódjátszma"]
+    title = added[1].getVideoInfoTag()
+    assert title["ResumePoint"] and "Studios" not in title  # no channel
+    assert "action=continue_pick&program=fake_SVOD_Film_movie" in urls[1] and "at=397" in urls[1]
+    # No longer watchable: at the bottom, "Expired"; a click says so.
+    assert added[2].getVideoInfoTag()["ProductionCode"] == "Expired" and "expired=1" in urls[2]
+
+
+def test_an_on_demand_titles_row_resumes_or_plays_it_from_the_beginning(kodi, monkeypatch):
+    import xbmcgui
+
+    from resources.lib import plugin
+    from resources.lib.views import play
+
+    continue_at(monkeypatch)
+    ran, resolved = [], []
+    monkeypatch.setattr(kodiutil, "kodi_setting", lambda setting, default=None: listing.SELECT_PLAY)
+    monkeypatch.setattr(kodi.xbmc, "executebuiltin", lambda command, wait=False: ran.append(command))
+    monkeypatch.setattr(play.PlayViews, "do_vod", lambda self: resolved.append(dict(self._call.params)))
+    query = "action=continue_pick&program=fake_SVOD_Film_movie&title=K%C3%B3dj%C3%A1tszma&then=kodi&mark=hu001_9_SVOD_Film&at=396"
+    for choice, then in ((0, "continue"), (1, "start")):
+        monkeypatch.setattr(xbmcgui.Dialog, "contextmenu", lambda self, options, c=choice: c)
+        ran.clear()
+        plugin.Plugin(["plugin://plugin.video.simplego/", "-1", "?" + query]).run()
+        assert ran[0].startswith("PlayMedia(plugin://plugin.video.simplego/?action=vod&program=fake_SVOD_Film_movie")
+        assert "then=%s" % then in ran[0] and ran[0].endswith(",noresume)")
+    # Kodi's own "Resume" (context menu, info page): played at once, its answer kept.
+    plugin.Plugin(["plugin://plugin.video.simplego/", "3", "?" + query, "resume:true"]).run()
+    assert resolved[0]["action"] == "vod" and resolved[0]["then"] == "resume"
+
+
+# The account's positions list and a title's watch action as the provider answered them on 2026-12-20.
+REAL_MARKS = [
+    {
+        "bookmark_type": "Video",
+        "title": "Áradás",
+        "program_id": "fake_SVOD202509_Vertigo_1114515SY_99990014_movie",
+        "id": "hu001_99990014_SVOD202509_Vertigo_1114515SY",
+        "time_seconds": 430,
+        "runtime_seconds": 4896,
+    },
+    {
+        "bookmark_type": "Video",
+        "title": "Kódjátszma",
+        "program_id": "fake_SVOD201612_ForumHungary_62771SY_99990014_movie",
+        "id": "hu001_99990014_SVOD201612_ForumHungary_62771SY",
+        "time_seconds": 397,
+        "runtime_seconds": 6578,
+    },
+]
+REAL_WATCH = {
+    "runtime_seconds": 6578,
+    "video": {
+        "id": "hu001_99990014_SVOD201612_ForumHungary_62771SY_Jitp_Reach_SD",
+        "video_id": "hu001_99990014_SVOD201612_ForumHungary_62771SY",
+    },
+    "program_id": "fake_SVOD201612_ForumHungary_62771SY_99990014_movie",
+    "end": "2027-01-03T22:59:00Z",
+}
+
+
+def test_a_filmklub_title_is_listed_picked_and_resumed_where_it_was_left_off(kodi, monkeypatch):
+    """From the account's real answers: the row, its pick "Resume", the title played from its position."""
+    import types
+
+    import xbmcgui
+    import xbmcplugin
+
+    from resources.lib import plugin
+    from resources.lib.data import infopages
+    from resources.lib.stream import streamsession
+    from resources.lib.views import play
+
+    continue_at(monkeypatch)
+    rows, ran, rolled = [], [], []
+    monkeypatch.setattr(
+        xbmcplugin, "addDirectoryItem", lambda handle, url, li, isFolder=False: rows.append((li.label, url)), raising=False
+    )
+    monkeypatch.setattr(infopages, "pages_for", lambda client, keys, out_dir, full=True: {})
+    monkeypatch.setattr(channellist, "by_station", lambda client: {})
+
+    class Client:
+        authed = True
+
+        def bookmarks(self, details=False):
+            return REAL_MARKS if details else []
+
+        def watch_action(self, program_id):
+            return dict(REAL_WATCH, program_id=program_id)
+
+        def is_logged_in(self):
+            return True
+
+        def channel_of(self, channel_id):
+            return None
+
+        def play_vod(self, title, laps):
+            rolled.append(title["video"]["id"])
+            # As Playback.play_vod answers (see test_playback).
+            return {"session": {"session_id": "S1"}, "type": "dash", "license_url": "L", "user_agent": "UA"} | {
+                "server_certificate": None,
+                "manifest": "M",
+                "from_start": False,
+            }
+
+        def close_stale_sessions(self, keep):
+            pass
+
+    monkeypatch.setattr(clientfactory, "make_client", Client)
+    plugin.Plugin(["plugin://plugin.video.simplego/", "1", "?action=continue"]).run()
+    assert [label for label, _ in rows] == ["Áradás", "Kódjátszma"]
+    # Its click (Kodi's list: the picker), "Resume".
+    monkeypatch.setattr(kodiutil, "kodi_setting", lambda setting, default=None: listing.SELECT_PLAY)
+    monkeypatch.setattr(kodi.xbmc, "executebuiltin", lambda command, wait=False: ran.append(command))
+    monkeypatch.setattr(xbmcgui.Dialog, "contextmenu", lambda self, options: 0)
+    plugin.Plugin(["plugin://plugin.video.simplego/", "-1", rows[1][1].split("/", 3)[3]]).run()
+    played = ran[0][len("PlayMedia(") : -len(",noresume)")]
+    # The play it ran: the title, from its position, without asking again.
+    proxy = types.SimpleNamespace(manifest="http://127.0.0.1/m.mpd", url="http://127.0.0.1/licence")
+    monkeypatch.setattr(streamsession, "make_proxy", lambda client, stream, start_at=None, unlocked=None: proxy)
+    monkeypatch.setattr(streamsession.parental, "gate", lambda client, channel, programme: None)
+    monkeypatch.setattr(play, "_keep_alive", lambda session: None)
+    monkeypatch.setattr(kodiutil, "isa_ready", lambda: True)
+    monkeypatch.setattr(kodiutil, "untrusted_widevine", lambda: False)
+    resolved = []
+    monkeypatch.setattr(xbmcplugin, "setResolvedUrl", lambda handle, ok, li: resolved.append(li), raising=False)
+    monkeypatch.setattr(xbmcgui.Dialog, "contextmenu", lambda self, options: pytest.fail("asked again"))
+    plugin.Plugin(["plugin://plugin.video.simplego/", "5", played.split("/", 3)[3]]).run()
+    assert rolled == [REAL_WATCH["video"]["id"]] and len(resolved) == 1
+    assert resolved[0].getVideoInfoTag()["ResumePoint"] == (397.0, 6578.0)

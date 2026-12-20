@@ -123,6 +123,8 @@ class ExportSchedule:
         self.kodi_checked = time.time()
         self.asked = self.due = False
         self.requested = False  # by another process (channel order, favourites, the parental lock)
+        # An update may write the files otherwise: exported once, FIRST_DELAY after the start, whatever the schedule.
+        self.update_due_at = None if kodipvr.exported_by_this_version() else time.time() + FIRST_DELAY
         self.exporting = None
 
     def look(self, monitor):
@@ -145,6 +147,8 @@ class ExportSchedule:
             self.asked = self.asked or self._changed(kodipvr.settings_fingerprint(days))
         hours = kodipvr.refresh_hours()
         self.due = self.due or (hours > 0 and time.time() - self.last >= hours * HOUR)
+        if self.update_due_at and time.time() >= self.update_due_at:
+            self.update_due_at, self.due = None, True
         # IPTV Simple asked for files not written yet (its source just added, or exported before
         # the file server or on another port): once per ask, so a failed export is tried again
         # only when it asks again.

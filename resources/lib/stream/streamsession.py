@@ -49,11 +49,7 @@ def start_stream(client, channel, programme=None, laps=None, ask_resume=None):
     :return: (stream, proxy): the session's details and its licproxy.LicenceProxy
     """
     laps = laps or (lambda step: None)
-    if kodiutil.untrusted_widevine():
-        raise provider.LicenceRefusedError()
-    refused = kodiutil.home().getProperty(LICENCE_REFUSED)
-    if refused:
-        raise provider.LicenceRefusedError(refused)
+    _refuse_untrusted()
     unlocked = parental.gate(client, channel, programme)
     laps("parental")
     ahead = _positions_ahead(client, programme)
@@ -64,6 +60,61 @@ def start_stream(client, channel, programme=None, laps=None, ask_resume=None):
     proxy = make_proxy(client, stream, start_at=start_at, unlocked=unlocked)
     laps("proxy")
     return stream, proxy
+
+
+def scheduled_title(client, station, when=None):
+    """Return a synthetic channel's programme (see provider.channels._synthetic), to play with start_vod.
+
+    :param when: its start ("...Z"); None: the one on now
+    :raises provider.ApiError: the guide has none then
+    """
+    entry = onair.on_air(client, station, when or time.time())[0]
+    if not entry or not entry.get("program_id"):
+        raise provider.ApiError("%s has no programme at %s" % (station, when or "this time"))
+    return entry
+
+
+def start_vod(client, entry, station=None, laps=None, ask_resume=None):
+    """Open the stream session and proxy of an on-demand title: a synthetic channel's programme, or one from Continue watching.
+
+    :param entry: the title's guide entry (see scheduled_title), or for a title alone its program_id, description
+        (its title) and where to start, "then" (as a play's tail sets it, see guidedata.resume_flags)
+    :param station: the synthetic channel's station it is on, if any
+    :return: see start_stream
+    :raises provider.errors.CatchupExpiredError: it cannot be watched now
+    """
+    laps = laps or (lambda step: None)
+    _refuse_untrusted()
+    watch = client.watch_action(entry["program_id"])
+    if not watch:
+        raise provider.errors.CatchupExpiredError("%s cannot be watched now" % entry["program_id"])
+    runtime = float(watch.get("runtime_seconds") or 0)
+    # As a programme played from its beginning that lasts the title's runtime (see playitem).
+    start = entry.get("start_time") or isotime.iso(time.time())
+    programme = dict(entry.get("then") or {}, start=start, end=isotime.stamp(start) + runtime)
+    shown = (client.channel_of(station) or {}) if station else {}
+    channel = {"id": station or entry["program_id"], "media_id": watch["video"]["id"], "name": shown.get("name")}
+    unlocked = parental.gate(client, channel, dict(programme, age=guidedata.rating_age(entry.get("ratings"))))
+    laps("parental")
+    stream = client.play_vod(watch, laps)
+    stream.update(channel=channel, programme=programme, vod=True, logo=shown.get("logo"))
+    stream["details"] = guidedata.details(entry)
+    stream["bookmark"] = watch if client.authed else None
+    infopages.keep_plot(watch["program_id"], stream["details"]["plot"], kodiutil.PROFILE)
+    start_at = _start_position(client, stream, None, ask_resume)
+    laps("position")
+    proxy = make_proxy(client, stream, start_at=start_at, unlocked=unlocked)
+    laps("proxy")
+    return stream, proxy
+
+
+def _refuse_untrusted():
+    """Raise LicenceRefusedError where the licence would be refused anyway (see licence_refused)."""
+    if kodiutil.untrusted_widevine():
+        raise provider.LicenceRefusedError()
+    refused = kodiutil.home().getProperty(LICENCE_REFUSED)
+    if refused:
+        raise provider.LicenceRefusedError(refused)
 
 
 def _open(client, channel, programme, laps):
@@ -194,8 +245,9 @@ def make_proxy(client, stream, start_at=None, part=None, unlocked=None):
     proxy = licproxy.LicenceProxy(
         http,
         stream["license_url"],
-        # Asked again for each licence: the access token in them expires after about an hour.
-        lambda: client.licence_headers(channel["id"]),
+        # Asked again for each licence: the access token in them expires after about an hour. A title's
+        # name no channel (see provider.playback.Playback.play_vod).
+        lambda: client.licence_headers(None if stream.get("vod") else channel["id"]),
         kodiutil.log,
         on_refused=licence_refused,
         manifest_url=stream["manifest"],
@@ -264,7 +316,10 @@ def saved_position(client, info):
     if not info:
         return 0
     try:
-        saved = next((b for b in client.bookmarks() if b.get("id") == info["id"]), None)
+        if info.get("video"):  # an on-demand title's (see start_vod): in the list of every kind
+            saved = next((b for b in client.bookmarks(details=True) if b.get("id") == info["video"]["video_id"]), None)
+        else:
+            saved = next((b for b in client.bookmarks() if b.get("id") == info["id"]), None)
     except provider.ApiError as e:
         kodiutil.log("bookmarks unavailable: %s" % e, xbmc.LOGWARNING)
         return 0
@@ -283,11 +338,14 @@ def save_bookmark(client, info, seconds, runtime):
     if not info or not runtime or seconds < BOOKMARK_MARGIN:
         return
     try:
-        answer = client.set_bookmark(info, seconds, runtime)
+        if info.get("video"):  # an on-demand title's (see start_vod)
+            answer, name = client.set_vod_bookmark(info, seconds), info["program_id"]
+        else:
+            answer, name = client.set_bookmark(info, seconds, runtime), info["id"]
     except provider.ApiError as e:
         kodiutil.log("saving the position failed: %s" % e, xbmc.LOGWARNING)
         return
-    kodiutil.log("position saved: %s at %d of %d s, answer %s" % (info["id"], seconds, runtime, str(answer)[:200]), xbmc.LOGDEBUG)
+    kodiutil.log("position saved: %s at %d of %d s, answer %s" % (name, seconds, runtime, str(answer)[:200]), xbmc.LOGDEBUG)
 
 
 class Session:

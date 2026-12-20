@@ -280,3 +280,90 @@ def test_only_the_last_programmes_key_changes_are_kept(kodi, monkeypatch):
     stream = {"session": {"session_id": "S1", "interval": 60}, "channel": {"id": "C1"}}
     streamsession.Session(object(), stream, None)
     assert list(known) == [("C1", n) for n in range(3, streamsession.KEPT_KEY_CHANGES + 3)]
+
+
+# A synthetic channel's programme (see provider.channels._synthetic) and its watch action.
+FILM = {"start_time": "2026-12-20T09:20:00Z", "end_time": "2026-12-20T10:40:00Z", "description": "Film", "program_id": "fake_F"}
+WATCH = {"video": {"id": "hu001_F_SD", "video_id": "hu001_F"}, "runtime_seconds": 6578, "program_id": "fake_F"}
+
+
+class VodClient:
+    """A logged-in client with WATCH's position 1200 s in; what it was asked."""
+
+    authed = True
+
+    def __init__(self):
+        self.saved = []
+
+    def watch_action(self, program_id):
+        assert program_id == FILM["program_id"]
+        return WATCH
+
+    def play_vod(self, title, laps):
+        return {"session": {"session_id": "S1"}, "license_url": "L"}
+
+    def channel_of(self, channel_id):
+        return {"name": "Telekom FilmKlub", "logo": "logo"}
+
+    def bookmarks(self, details=False):
+        # An on-demand title's position is only in the list of every kind.
+        return [{"id": "hu001_F", "time_seconds": 1200, "runtime_seconds": 6578, "bookmark_type": "Video"}] if details else []
+
+    def set_vod_bookmark(self, title, seconds):
+        self.saved.append((title["program_id"], seconds))
+
+
+def test_a_synthetic_channels_programme_plays_its_title_from_where_it_was_left_off(kodi, monkeypatch):
+    from resources.lib.stream import streamsession
+
+    asked, gated = [], []
+    monkeypatch.setattr(
+        streamsession.onair, "on_air", lambda client, station, when: asked.append((station, when)) or (FILM, None)
+    )
+    monkeypatch.setattr(streamsession.parental, "gate", lambda client, channel, programme: gated.append(programme))
+    monkeypatch.setattr(streamsession.infopages, "keep_plot", lambda *args: None)
+    monkeypatch.setattr(streamsession, "make_proxy", lambda client, stream, start_at=None, unlocked=None: start_at)
+    client = VodClient()
+    stream, start_at = streamsession.start_vod(
+        client,
+        streamsession.scheduled_title(client, "SYNTHETIC_12", FILM["start_time"]),
+        "SYNTHETIC_12",
+        ask_resume=lambda seconds: True,
+    )
+    assert asked == [("SYNTHETIC_12", FILM["start_time"])] and start_at == 1200 and stream["start_offset"] == 1200
+    # Kodi sees a programme from its beginning that lasts the title (see playitem).
+    assert stream["programme"]["end"] - streamsession.isotime.stamp(stream["programme"]["start"]) == 6578
+    assert stream["vod"] and stream["channel"]["media_id"] == "hu001_F_SD" and stream["details"]["title"] == "Film"
+    assert gated[0]["start"] == FILM["start_time"] and "age" in gated[0]
+    streamsession.save_bookmark(client, stream["bookmark"], 1500, 6578)
+    assert client.saved == [("fake_F", 1500)]
+
+
+def test_a_synthetic_channel_with_nothing_on_plays_nothing(kodi, monkeypatch):
+    from resources.lib.stream import streamsession
+
+    monkeypatch.setattr(streamsession.onair, "on_air", lambda client, station, when: (None, None))
+    with pytest.raises(provider.ApiError):
+        streamsession.scheduled_title(VodClient(), "SYNTHETIC_12")
+
+
+def test_a_title_from_continue_watching_starts_as_its_pick_says(kodi, monkeypatch):
+    from resources.lib.stream import streamsession
+
+    monkeypatch.setattr(streamsession.parental, "gate", lambda client, channel, programme: None)
+    monkeypatch.setattr(streamsession.infopages, "keep_plot", lambda *args: None)
+    monkeypatch.setattr(streamsession, "make_proxy", lambda client, stream, start_at=None, unlocked=None: start_at)
+    title = {"program_id": "fake_F", "description": "Film"}
+    asked = []
+    for then, offset in (({"continue": True}, 1200), ({"resume": False}, 0)):
+        stream, _ = streamsession.start_vod(VodClient(), dict(title, then=then), ask_resume=asked.append)
+        assert stream["start_offset"] == offset and stream["channel"]["id"] == "fake_F"
+    assert asked == []  # picked: not asked again
+
+
+def test_a_title_no_longer_watchable_is_said_so(kodi, monkeypatch):
+    from resources.lib.stream import streamsession
+
+    monkeypatch.setattr(VodClient, "watch_action", lambda self, program_id: None)
+    with pytest.raises(provider.errors.CatchupExpiredError):
+        streamsession.start_vod(VodClient(), {"program_id": "fake_F", "description": "Film"})

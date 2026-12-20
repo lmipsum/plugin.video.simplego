@@ -81,3 +81,56 @@ def test_a_summary_takes_the_kept_list_however_old(tmp_path, monkeypatch):
     monkeypatch.setattr(time, "time", lambda: later)
     assert lists.list(scope="subscribed", fetch=False) == [{"id": "11", "radio": False}]  # old, kept
     assert lists.list(scope="subscribed") == [{"id": "7", "radio": False}]  # a list shown renews it
+
+
+# The whole map's answer with a synthetic channel (seen 2026-12-20: FilmKlub titles on demand for a while).
+SYNTHETIC = {
+    "title": "Telekom FilmKlub",
+    "type": "synthetic",
+    "channel_number": 12,
+    "station_id": "SYNTHETIC_12",
+    "channel_logo": "https://logo/12.png",
+    "media_id": "",
+    "is_catchup_enabled": False,
+}
+
+
+def _whole_map(path, params):
+    channel = {"title": "M4 Sport", "station_id": "1001", "service_collection_id": 5, "channel_number": 4}
+    return {
+        "channels": [channel, SYNTHETIC] if params.get("includeSyntheticChannels") == "true" else [channel],
+        "serviceCollection_service_map": {"5": {"service_ids": ["s"]}},
+        "services_map": {"s": {"media_id": "LIVE$4"}},
+    }
+
+
+def test_the_synthetic_channels_are_asked_for_and_kept_apart_from_the_playing_ones(tmp_path):
+    state = statefile.State(str(tmp_path / "session.json"))
+    login = FakeAuth(_whole_map)
+    lists = channels.Channels(state, None, login, sharedfile.SharedJson(str(tmp_path / "channels.json"), state.lock))
+    assert [c["station_id"] for c in lists.list()] == ["1001"]
+    assert lists.synthetic() == [
+        {
+            "id": "SYNTHETIC_12",
+            "station_id": "SYNTHETIC_12",
+            "name": "Telekom FilmKlub",
+            "number": 12,
+            "logo": "https://logo/12.png",
+            "media_id": "",
+            "catchup": False,
+            "adult": False,
+            "radio": False,
+            "genres": [],
+            "synthetic": True,
+        }
+    ]
+    assert len(login.calls) == 1  # one list for both
+    assert lists.channel_of("SYNTHETIC_12")["name"] == "Telekom FilmKlub"  # its programmes' channel when played
+
+
+def test_a_list_kept_before_the_synthetic_channels_is_fetched_again_even_for_a_summary(tmp_path):
+    state = statefile.State(str(tmp_path / "session.json"))
+    kept = sharedfile.SharedJson(str(tmp_path / "channels.json"), state.lock)
+    kept.change(lambda lists: lists.update(all={"at": time.time(), "map": None, "list": []}))
+    lists = channels.Channels(state, None, FakeAuth(_whole_map), kept)
+    assert [c["station_id"] for c in lists.list(fetch=False)] == ["1001"] and lists.synthetic()

@@ -190,3 +190,26 @@ def test_the_background_export_stops_quietly_when_kodi_asks_the_add_on_to_stop(k
     monkeypatch.setattr(background.kodipvr, "export", export)
     background._export(_Progress())
     assert exported == [] and not [m for m, level in kodi.LOG if "failed" in str(m)]
+
+
+def test_after_an_update_the_files_are_exported_once_whatever_the_schedule(kodi, monkeypatch):
+    from resources.lib.service import background
+
+    started = []
+    monkeypatch.setattr(background, "_export", lambda progress: started.append(type(progress).__name__))
+    monkeypatch.setitem(kodi.Addon.INFO, "version", "0.8.161")
+    _read_by_iptv_simple(kodi, monkeypatch)
+    # Never refreshed by itself; last exported a minute ago, by the version before.
+    kodi.SETTINGS.update(pvr_interval=0, pvr_last_at=str(int(time.time()) - 60), pvr_last_version="0.8.160")
+    schedule = background.ExportSchedule()
+    monitor = background._Monitor()
+    schedule.look(monitor)
+    schedule.export_if_wanted()
+    assert started == []  # not in Kodi's first FIRST_DELAY
+    schedule.update_due_at -= background.FIRST_DELAY
+    schedule.look(monitor)
+    schedule.export_if_wanted()
+    schedule.exporting.join()
+    schedule.look(monitor)
+    schedule.export_if_wanted()
+    assert started == ["Progress"]  # once, silently

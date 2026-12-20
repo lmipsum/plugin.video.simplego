@@ -70,7 +70,12 @@ def _catchup(channel, plugin_url):
 
     catchup-days -1: IPTV Simple offers only programmes with a catchup-id, which
     only those the provider lets watch back get (see guidedata.watchable_back).
+
+    A synthetic channel's are "vod" ones (IPTV Simple's README, "Channel K"): each programme's catchup-id
+    is the address that plays it (see _vod_url), past, on now or to come.
     """
+    if channel.get("synthetic"):
+        return ' catchup="vod" catchup-source="{catchup-id}"'
     if not channel.get("catchup"):
         return ""
     # "stream", not "media": IPTV Simple takes an #EXTINF line containing "media=" for a recording.
@@ -78,6 +83,14 @@ def _catchup(channel, plugin_url):
     # urlencode would turn the braces of IPTV Simple's placeholder into %7B..%7D.
     source = source.replace("%7Bcatchup-id%7D", "{catchup-id}")
     return ' catchup="default" catchup-days="-1" catchup-source="%s"' % source
+
+
+def _vod_url(plugin_url, station, start=None):
+    """Return the address that plays a synthetic channel's programme from its beginning.
+
+    :param start: the programme's start ("...Z"); None: the one on when played (see views.play.PlayViews.do_vod)
+    """
+    return plugin_url(action="vod", station=station, start=start) if start else plugin_url(action="vod", station=station)
 
 
 def written(out_dir, guide_url=""):
@@ -149,7 +162,7 @@ def export(
 
     report("build", 0, len(blocks))
     started = time.monotonic()
-    guide = _Guide(out, by_station, pages, info_types)
+    guide = _Guide(out, by_station, pages, info_types, plugin_url)
     keys = [guide.key(*block, cast_keys=block_keys[i][0] if block_keys else ()) for i, block in enumerate(blocks)]
     # Unchanged input: no rewrite, so IPTV Simple has nothing new to read.
     key = _digest([channels, keys, plugin_url(action="play", id="", media=""), guide_url])
@@ -234,13 +247,15 @@ class _Guide:
     Without the cast, a block's key is made without reading its programmes.
     """
 
-    def __init__(self, out, by_station, pages, info_types):
+    def __init__(self, out, by_station, pages, info_types, plugin_url):
         self.dir = os.path.join(out, XML_DIR)
         os.makedirs(self.dir, exist_ok=True)
         self.by_station = by_station
         self.pages = pages
         self.info_types = sorted(info_types)
-        self.context = _digest({s: self._channel(s) for s in by_station})
+        self.plugin_url = plugin_url
+        # A synthetic channel's catchup-ids are addresses (see _catchup_id).
+        self.context = _digest([{s: self._channel(s) for s in by_station}, _vod_url(plugin_url, "")])
         self.used = set()
         self.rendered = 0
 
@@ -279,12 +294,21 @@ class _Guide:
     def _channel(self, station):
         channel = self.by_station[station]
         fallback = next((g for g in channel.get("genres") or [] if g in guidedata.DVB_GENRES), None)
-        return [epg_id(channel), fallback, bool(channel.get("catchup"))]
+        catchup = "vod" if channel.get("synthetic") else "default" if channel.get("catchup") else None
+        return [epg_id(channel), fallback, catchup]
 
     def _programme(self, station, p):
         channel_id, fallback, catchup = self._channel(station)
         info = infopages.programme_credits(p, self.pages) if guidedata.kind(p) in self.info_types else None
-        return _programme(channel_id, p, fallback, info, catchup=catchup)
+        return _programme(channel_id, p, fallback, info, catchup_id=self._catchup_id(station, catchup, p))
+
+    def _catchup_id(self, station, catchup, p):
+        """Return a programme's catchup-id (see _catchup); None if it cannot be played back."""
+        if catchup == "vod":
+            return _vod_url(self.plugin_url, station, p["start_time"])
+        if catchup == "default" and guidedata.watchable_back(p):
+            return guidedata.param(p)
+        return None
 
 
 def _channel_xml(c):
@@ -319,7 +343,11 @@ def _playlist(channels, plugin_url, guide_url):
                 c["name"],
             )
         )
-        m3u.append(plugin_url(action="play", id=c["id"], media=c["media_id"]))
+        m3u.append(
+            _vod_url(plugin_url, c["station_id"])
+            if c.get("synthetic")
+            else plugin_url(action="play", id=c["id"], media=c["media_id"])
+        )
     return "\n".join(m3u) + "\n"
 
 
@@ -337,7 +365,7 @@ def _read_state(out):
     return atomicfile.read_json(os.path.join(out, STATE), {})
 
 
-def _programme(channel_id, p, channel_genre=None, info=None, catchup=False):
+def _programme(channel_id, p, channel_genre=None, info=None, catchup_id=None):
     # The guide API puts the programme title in "description"; "episode_name"
     # is the episode title and "full_description" the synopsis.
     parts = [
@@ -346,7 +374,7 @@ def _programme(channel_id, p, channel_genre=None, info=None, catchup=False):
             _xmltv_time(p["start_time"]),
             _xmltv_time(p["end_time"]),
             quoteattr(channel_id),
-            " catchup-id=%s" % quoteattr(guidedata.param(p)) if catchup and guidedata.watchable_back(p) else "",
+            " catchup-id=%s" % quoteattr(catchup_id) if catchup_id else "",
         )
     ]
     parts.append('<title lang="hu">%s</title>' % escape(p.get("description") or ""))
