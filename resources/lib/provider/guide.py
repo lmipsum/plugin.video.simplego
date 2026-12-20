@@ -5,6 +5,7 @@ import os
 import time
 from urllib.parse import quote
 
+from resources.lib.provider import channels
 from resources.lib.provider import core
 from resources.lib.provider import errors
 from resources.lib.provider import guideblocks
@@ -58,6 +59,8 @@ class Guide:
         """
         params = {"date": day, "hour_offset": str(hour_offset), "hour_range": str(guideblocks.BLOCK_HOURS), "filler": "true"}
         params["isFullDescriptionRequired"] = "true"
+        # The synthetic channels' programmes too (see channels._synthetic).
+        params.update(channels.SYNTHETIC_PARAMS)
         if self._auth.authed:
             # Without a login the server answers with the public channel map anyway.
             params["channelMap_id"] = self._auth.channel_map()

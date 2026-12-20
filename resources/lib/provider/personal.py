@@ -164,6 +164,26 @@ class Personal:
         self._forget(BOOKMARKS_PREFIX)
         return answer
 
+    def set_vod_bookmark(self, title, seconds):
+        """Save an on-demand title's resume position, as the web player does.
+
+        :param title: its watch action (see watch_action)
+        :return: the provider's answer
+        """
+        video = title["video"]
+        runtime = int(title["runtime_seconds"])
+        body = {
+            # Not past its end, as for a programme (see set_bookmark).
+            "time_seconds": round(min(seconds, runtime), 3),
+            "id": video["video_id"],
+            "runtime_seconds": runtime,
+            "program_id": title["program_id"],
+            "media_id": video["id"],
+        }
+        answer = self._auth.call("/details/bookmarks/VOD/v3", "PLAYER", "SET_BOOKMARK", method="PUT", body=body)
+        self._forget(BOOKMARKS_PREFIX)
+        return answer
+
     def delete_bookmarks(self, bookmarks):
         """Remove positions from the account's Continue watching.
 
@@ -209,6 +229,16 @@ class Personal:
         path = "/details/program/%s/actions/v2" % quote(program_id, safe="")
         actions = self._auth.call(path, "SINGLE_PROGRAM_DETAIL", "PROGRAM_WATCH_ACTION").get("actions") or {}
         return [offer for channel in actions.get("channel_subscribe") or [] for offer in channel.get("channel_subscribe") or []]
+
+    def watch_action(self, program_id):
+        """Return an on-demand title's watch action: video (its id the media, video_id its position's), runtime_seconds, end.
+
+        :return: None if it has none: it cannot be watched now
+        """
+        path = "/details/program/%s/actions/v2" % quote(program_id, safe="")
+        actions = self._auth.call(path, "SINGLE_PROGRAM_DETAIL", "PROGRAM_WATCH_ACTION").get("actions") or {}
+        watch = next(iter(actions.get("watch") or []), None)
+        return watch if watch and (watch.get("video") or {}).get("id") else None
 
     def airings(self, item_id, kind="series"):
         """Return (catch-up, upcoming) airings of a series or a programme, each with AIRING_FIELDS.

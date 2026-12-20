@@ -190,6 +190,15 @@
                     <visible>false</visible>
                     <control type="edit" format="string"/>
                 </setting>
+                <setting id="pvr_last_version" type="string" label="30103">
+                    <level>0</level>
+                    <default></default>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <visible>false</visible>
+                    <control type="edit" format="string"/>
+                </setting>
                 <setting id="logged_in" type="boolean" label="30103">
                     <level>0</level>
                     <default>false</default>

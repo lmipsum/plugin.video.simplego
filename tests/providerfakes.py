@@ -100,15 +100,21 @@ class AmpHttp:
     def __init__(self, roll=None):
         self.rolls = []  # the roll bodies asked for
         self.registrations = []  # the channel each registration was made for
+        self.tokens = []  # each roll's and beacon's ApplicationToken (None: none sent)
+        self.beacons = []  # the beacon bodies sent
         self._roll = roll or (lambda body: {})
 
     def post(self, url, params=None, data=None, headers=None, timeout=None):
         if "get-widevine-license" in url:
             return Answer(500)
         if url.endswith("/v1/client/registrations"):
-            self.registrations.append(headers["ApplicationToken"])
+            self.registrations.append(headers.get("ApplicationToken"))
             return Answer(data={"result": "success", "response": {}})
         body = json.loads(data)
+        self.tokens.append(headers.get("ApplicationToken"))
+        if url.endswith("/v1/client/beacons"):
+            self.beacons.append(body["beacon"])
+            return Answer(data={"result": "success", "response": {}})
         self.rolls.append(body["roll"])
         answer = self._roll(body)
         if isinstance(answer, int):  # a gateway error code

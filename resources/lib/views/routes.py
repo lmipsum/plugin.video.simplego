@@ -30,6 +30,7 @@ ROUTES = {
     "continue_pick": Route("continuing", "ContinueViews"),
     "continue_remove": Route("continuing", "ContinueViews"),
     "play": Route("play", "PlayViews"),
+    "vod": Route("play", "PlayViews"),
     "tv_setup": Route("tv", "TvViews"),
     "tv_refresh": Route("tv", "TvViews"),
 }

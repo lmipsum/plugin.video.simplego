@@ -78,7 +78,7 @@ def _guide_root(tmp_path):
 
 
 def plugin_url(**kw):
-    return "plugin://plugin.video.simplego/?action=%s&id=%s&media=%s" % (kw["action"], kw["id"], kw["media"])
+    return "plugin://plugin.video.simplego/?" + urlencode(kw, safe="$")
 
 
 def test_export_writes_the_playlist(tmp_path):
@@ -349,6 +349,43 @@ def test_catchup_in_the_guide(tmp_path):
     parsed = guidedata.from_param(param)
     assert parsed["start"] == "2026-10-25T17:55:00Z" and parsed["flags"] == {"ct", "fw"}
     assert parsed["end"] == calendar.timegm((2026, 10, 25, 18, 30, 0))
+
+
+# A synthetic channel (see provider.channels._synthetic): a schedule of on-demand titles.
+SYNTHETIC = {
+    "id": "SYNTHETIC_12",
+    "station_id": "SYNTHETIC_12",
+    "name": "Telekom FilmKlub",
+    "number": 12,
+    "logo": "https://logo/12.png",
+    "media_id": "",
+    "catchup": False,
+    "radio": False,
+    "genres": [],
+    "synthetic": True,
+}
+
+
+def _synthetic_export(tmp_path):
+    film = {
+        "start_time": "2026-12-20T09:20:00Z",
+        "end_time": "2026-12-20T10:40:00Z",
+        "description": "Film",
+        "program_id": "fake_F",
+    }
+    iptvfiles.export(_client({"SYNTHETIC_12": [film]}), [CHANNELS[0], SYNTHETIC], str(tmp_path), plugin_url)
+
+
+def test_a_synthetic_channel_plays_the_programme_on_now_and_offers_each_programme_on_demand(tmp_path):
+    _synthetic_export(tmp_path)
+    m3u = _channel_lines(tmp_path)
+    # IPTV Simple's "vod" catch-up (its README, "Channel K"): the catchup-id is the whole address.
+    assert 'tvg-chno="12"' in m3u[3] and 'catchup="vod" catchup-source="{catchup-id}"' in m3u[3]
+    assert m3u[4] == "plugin://plugin.video.simplego/?action=vod&station=SYNTHETIC_12"
+    programme = _guide_root(tmp_path).find("programme[@channel='simplego.SYNTHETIC_12']")
+    assert programme.get("catchup-id") == (
+        "plugin://plugin.video.simplego/?action=vod&station=SYNTHETIC_12&start=2026-12-20T09%3A20%3A00Z"
+    )
 
 
 def test_favourite_channels_are_a_group_of_their_own(tmp_path):

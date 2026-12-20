@@ -186,7 +186,14 @@ def _export(client, report, pause):
     addon.setSetting("pvr_last", last if client.authed else "%s · %s" % (last, s(30127)))
     # For the service's schedule: a Kodi start does not export again before it is due.
     addon.setSetting("pvr_last_at", str(int(time.time())))
+    addon.setSetting("pvr_last_version", addon.getAddonInfo("version"))
     return result
+
+
+def exported_by_this_version():
+    """Return whether the last export was this version's (see background.ExportSchedule)."""
+    addon = kodiutil.addon()
+    return addon.getSetting("pvr_last_version") == addon.getAddonInfo("version")
 
 
 def is_iptv_simple_on():

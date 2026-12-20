@@ -23,8 +23,8 @@ BLOCK_OFFSETS = range(0, 24, BLOCK_HOURS)
 # ~130 blocks), so they are kept for FAR_BLOCK_FRESH.
 NEAR = 2 * DAY_SECONDS
 FAR_BLOCK_FRESH = 12 * 3600
-# In the kept block's file name: blocks of an older layout are ignored.
-BLOCK_VERSION = 5
+# In the kept block's file name: blocks of an older layout are ignored (6: with the synthetic channels).
+BLOCK_VERSION = 6
 # How many days back the provider's archive goes.
 ARCHIVE_DAYS = 7
 # Parsed blocks kept in memory (see read_channels): live lookups reread the same block, and

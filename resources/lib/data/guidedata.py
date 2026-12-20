@@ -73,10 +73,8 @@ def from_param(param):
     out = {"start": parts[0], "end": end, "flags": set(filter(None, parts[2].split(".")))}
     if len(parts) >= 4 and parts[3] != "?":
         out["age"] = int(parts[3]) if parts[3].isdigit() else None
-    if len(parts) == 5 and parts[4] in (RESUME, FROM_START):
-        out["resume"] = parts[4] == RESUME
-    elif len(parts) == 5 and parts[4] == CONTINUE:
-        out["continue"] = True
+    if len(parts) == 5:
+        out.update(resume_flags(parts[4]))
     return out
 
 
@@ -113,10 +111,23 @@ def _with_tail(param, tail):
 def kodi_resume(param, argv):
     """Return the programme param with Kodi's answer in place of KODI_RESUME (others unchanged)."""
     head, sep, tail = (param or "").rpartition(SEPARATOR)
-    if not sep or tail != KODI_RESUME:
+    if not sep:
         return param
-    answer = argv[3] if len(argv) > 3 else ""
-    return head + sep + (RESUME if answer == "resume:true" else FROM_START)
+    return head + sep + kodi_answer(tail, argv)
+
+
+def kodi_answer(then, argv):
+    """Return what to do (RESUME, FROM_START, CONTINUE) with Kodi's answer in place of KODI_RESUME (see param)."""
+    if then != KODI_RESUME:
+        return then
+    return RESUME if len(argv) > 3 and argv[3] == "resume:true" else FROM_START
+
+
+def resume_flags(then):
+    """Return what a play's tail (RESUME, FROM_START, CONTINUE) sets on its programme: "resume" or "continue"."""
+    if then in (RESUME, FROM_START):
+        return {"resume": then == RESUME}
+    return {"continue": True} if then == CONTINUE else {}
 
 
 # A programme's 16:9 picture by its id, for guide data without an image.

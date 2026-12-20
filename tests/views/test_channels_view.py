@@ -286,3 +286,31 @@ def test_while_something_plays_the_list_selects_the_channel_last_played(kodi, mo
     finally:
         kodiutil.home().clearProperty(quickplay.PLAYING)
     assert [li.__dict__.get("selected", False) for li in added] == [False, True]
+
+
+def test_a_synthetic_channel_is_the_last_one_that_plays_above_the_greyed_ones(kodi, monkeypatch):
+    import xbmcplugin
+
+    p = channel_list()
+    added = []
+    monkeypatch.setattr(
+        xbmcplugin, "addDirectoryItem", lambda handle, url, li, isFolder=False: added.append((url, li)), raising=False
+    )
+    monkeypatch.setattr(kodiutil, "untrusted_widevine", lambda: False)
+    off = dict(CHANNEL, id="C2", number=2, name="M2", station_id="S2")
+    filmklub = dict(CHANNEL, id="SYNTHETIC_12", number=12, name="Telekom FilmKlub", station_id="SYNTHETIC_12", synthetic=True)
+    view = {
+        "channels": [dict(CHANNEL, station_id="S1"), off],
+        "now": {"S1": ON_AIR, "SYNTHETIC_12": ON_AIR},
+        "subscribed": None,
+        "favourites": None,
+        "deactivated": ["C2"],
+        "ordered": False,
+        "synthetic": [filmklub],
+    }
+    monkeypatch.setattr(listing, "list_view", lambda call, scope=None: view)
+    p.do_channels()
+    urls = [url for url, _ in added]
+    assert "action=play" in urls[0] and "action=vod" in urls[1] and "action=deactivated" in urls[2]
+    # Its place in the own order (production code) too.
+    assert [li.getVideoInfoTag()["ProductionCode"] for _, li in added] == ["0000", "0001", "0002"]

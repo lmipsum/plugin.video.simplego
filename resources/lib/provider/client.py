@@ -69,6 +69,7 @@ class Client:
     remove_device = _Part("auth")
     # The channel lists.
     channel_list = _Part("channels", "list")
+    synthetic_channels = _Part("channels", "synthetic")
     channel_of = _Part("channels")
     station_of = _Part("channels")
     subscribed_ids = _Part("channels")
@@ -85,6 +86,8 @@ class Client:
     offers = _Part("personal")
     bookmarks = _Part("personal")
     set_bookmark = _Part("personal")
+    set_vod_bookmark = _Part("personal")
+    watch_action = _Part("personal")
     delete_bookmarks = _Part("personal")
     # The guide and the info pages.
     now_and_next = _Part("guide")
@@ -93,6 +96,7 @@ class Client:
     details = _Part("guide")
     # Stream sessions.
     play_live = _Part("playback")
+    play_vod = _Part("playback")
     licence_headers = _Part("playback")
     beacon = _Part("playback")
     close_stale_sessions = _Part("playback")
