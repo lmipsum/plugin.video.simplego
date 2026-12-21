@@ -1,6 +1,6 @@
 pytest==9.2.0
 pytest-cov==7.1.0
-ruff==0.17.6
+ruff==0.17.7
 kodi-addon-checker==0.0.37
 # The Kodi repository reviewers' bot runs it on every submission (tests.yml shows its findings first).
 kdk==3.4.0
