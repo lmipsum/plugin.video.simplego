@@ -97,7 +97,9 @@ class Client:
         return {i: WATCHES[i] for i in program_ids}
 
     def bookmarks(self, details=False):
-        return [{"bookmark_type": "Video", "program_id": "fake_1130115_1030_movie", "time_seconds": 600, "runtime_seconds": 6000}]
+        # As the provider: an on-demand title's position is only in the list of every kind (see personal.bookmarks).
+        mark = {"bookmark_type": "Video", "program_id": "fake_1130115_1030_movie", "time_seconds": 600, "runtime_seconds": 6000}
+        return [mark] if details else []
 
     def watchlist(self):
         return [{"id": "fake_1130115_1030_movie", "playback_type": "VOD"}]

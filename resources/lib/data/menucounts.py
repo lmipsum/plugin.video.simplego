@@ -34,7 +34,7 @@ def counts(client):
     favourites = timing("favourites", lambda: {c["id"] for c in client.channel_list(scope="favourite", fetch=False)})
     off = timing("deactivated", channellist.deactivated)
     kinds = timing("watchlist", lambda: [item.get("show_type") == "Series" for item in client.watchlist()])
-    # Kept an hour and renewed here: at most 0.7 s on the TV (seen 2026-12-23), the menu's other parts take as long.
+    # Kept for store.KEPT_TTL and renewed here: at most 0.7 s on the TV (seen 2026-12-23), the menu's other parts take as long.
     featured = timing("featured", client.store_featured)
     mine = None if listed is None or subscribed is None else listed & subscribed
     return {

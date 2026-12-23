@@ -167,9 +167,16 @@ def test_error_statuses_and_ranges(server):
     r.raise_for_status()  # 206 is fine
 
 
-def test_a_broken_gzip_body_is_the_given_error(server):
-    with pytest.raises(Failed):
-        transport.Session(error=Failed).get(server + "/brokengzip", timeout=5)
+def test_a_broken_gzip_body_is_the_given_error_without_the_address(server):
+    with pytest.raises(Failed) as failed:
+        transport.Session(error=Failed).get(server + "/brokengzip?refresh_token=secret", timeout=5)
+    assert "secret" not in str(failed.value) and "/brokengzip" not in str(failed.value)
+
+
+def test_an_invalid_address_is_named_by_its_host_only():
+    with pytest.raises(Failed) as failed:
+        transport.Session(error=Failed).get("http://127.0.0.1:1/a b?refresh_token=secret", timeout=5)
+    assert "secret" not in str(failed.value)
 
 
 def test_the_url_after_redirects(server):

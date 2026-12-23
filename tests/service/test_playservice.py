@@ -328,3 +328,32 @@ def test_a_live_channel_is_opened_again_before_its_window_ends(service, monkeypa
     service._renew_live({"id": "c9", "media_id": "LIVE$9"}, "before its window ends")  # off the service's loop: on a thread
     assert _wait(lambda: played == ["http://p/m"])
     assert asked == [("c9", "LIVE$9", None)]  # live, from its edge, whatever it began as
+
+
+def test_an_on_demand_title_opens_again_where_kodi_plays_it_on(service, monkeypatch):
+    # Back from another HDMI input Kodi plays its stopped item by its old address (see PlayService._sleep).
+    opened = []
+
+    def open_title(client, params, steps, reopened_at=None):
+        opened.append((params, reopened_at))
+        session = Session(len(opened))
+        session.stream["programme"] = {"start": "2026-12-23T19:00:00Z"}
+        return session.stream, session.proxy
+
+    monkeypatch.setattr(playservice.streamsession, "open_title", open_title)
+    monkeypatch.setattr(
+        playservice.streamsession,
+        "Session",
+        lambda client, stream, proxy, **kw: types.SimpleNamespace(
+            stream=stream, proxy=proxy, reopen=kw["reopen"], hold=lambda: None, close=lambda: None
+        ),
+    )
+    monkeypatch.setattr(Proxy, "prefetch", lambda self: None, raising=False)
+    monkeypatch.setattr(Proxy, "url", "", raising=False)
+    monkeypatch.setattr(playservice.playitem, "spec", lambda stream, manifest, url, major: {"path": manifest})
+    service.clients.append(lambda: None)
+    params = {"program": "fake_F", "title": "Film", "then": "start"}
+    assert service.play_title(params) == {"path": "http://127.0.0.1:1/manifest"}
+    session = service._sessions[-1]
+    assert session.reopen() == "http://127.0.0.1:2"
+    assert opened == [(params, None), (params, "2026-12-23T19:00:00Z")]

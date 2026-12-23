@@ -109,7 +109,7 @@ class ContinueViews:
             "ratings": mark.get("ratings"),
         }
         # KODI_RESUME: Kodi's own "Resume" / "Play" (context menu, info page) say which.
-        param = guidedata.param(programme, known_age=False, then=guidedata.KODI_RESUME)
+        param = guidedata.param(programme, known_age=False, start_choice=guidedata.KODI_RESUME)
         pick = {"action": "continue_pick", "id": channel["id"], "media": channel["media_id"], "programme": param}
         if row.expired:  # nothing to play: a click says so, and offers what is left (see do_continue_pick)
             return self._call.url(**dict(pick, expired=1))
@@ -205,10 +205,10 @@ class ContinueViews:
     def _continue_play(self, programme):
         return {"action": "play", "id": self._call.params["id"], "media": self._call.params["media"], "programme": programme}
 
-    def _play_params(self, then):
+    def _play_params(self, start_choice):
         """Return the play of the call's row: its airing's or its on-demand title's (see views.play.PlayViews.do_vod).
 
-        :param then: where it starts (guidedata.CONTINUE or FROM_START); None: as the call says (Kodi's answer)
+        :param start_choice: where it starts (guidedata.CONTINUE or FROM_START); None: as the call says (Kodi's answer)
         """
         params = self._call.params
         if params.get("program"):
@@ -216,11 +216,11 @@ class ContinueViews:
                 "action": "vod",
                 "program": params["program"],
                 "title": params.get("title", ""),
-                "then": then or params["then"],
+                "then": start_choice or params["then"],
             }
-        if then is None:
+        if start_choice is None:
             return self._continue_play(params["programme"])
-        tail = guidedata.continued if then == guidedata.CONTINUE else guidedata.from_beginning
+        tail = guidedata.continued if start_choice == guidedata.CONTINUE else guidedata.from_beginning
         return self._continue_play(tail(params["programme"]))
 
     def do_continue_remove(self):

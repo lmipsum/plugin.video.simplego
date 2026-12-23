@@ -53,7 +53,7 @@ def spec(stream, manifest_url, license_url, kodi_major):
 
 
 def _resume_point(stream):
-    """Return [seconds, programme length] where a programme watched back starts, None from its start.
+    """Return [seconds, programme length] where a programme watched back, or an on-demand title, starts; None from its start.
 
     Kodi starts a resolved item at its resume point, before the first picture: a seek
     after it would come too late when the start is past a key change, as the stream

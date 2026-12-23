@@ -22,12 +22,9 @@ def resolve(call, params):
     """
     from resources.lib.service import quickplay
 
-    if params.get("action") == "vod":  # an on-demand title: the plugin plays it (see PlayViews.do_vod)
+    if not quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
         call.redirect(params)
-        PlayViews(call).do_vod()
-    elif not quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
-        call.redirect(params)
-        PlayViews(call).do_play()
+        getattr(PlayViews(call), "do_" + call.action)()
 
 
 class PlayViews:
@@ -57,36 +54,16 @@ class PlayViews:
         return self._play(start)
 
     def do_vod(self):
-        """Play an on-demand title (see streamsession.start_vod): a synthetic channel's programme from its beginning, or a title.
-
-        Its channel in Kodi's TV plays the one on now; "Play programme" in the guide the one picked (see
-        tv.iptvfiles). A title ("program", from Continue watching) starts as its tail says ("then").
-        """
+        """Play an on-demand title when the service cannot (see quickplay); its address as streamsession.open_title takes it."""
         from resources.lib.stream import streamsession
 
-        params, client = self._call.params, self._call.client
-        if params.get("program"):
-            title = {
-                "program_id": params["program"],
-                "description": params.get("title", ""),
-                "then": guidedata.resume_flags(params.get("then")),
-            }
-            return self._play(lambda: streamsession.start_vod(client, title))
-        station = params["station"]
-        return self._play(
-            lambda: streamsession.start_vod(client, streamsession.scheduled_title(client, station, params.get("start")), station)
-        )
+        return self._play(lambda: streamsession.open_title(self._call.client, self._call.params))
 
     def do_trailer(self):
-        """Play an on-demand title's trailer: Kodi's film information's "Trailer" (see views.store.title_item)."""
+        """Play an on-demand title's trailer when the service cannot (see quickplay): Kodi's film information's "Trailer"."""
         from resources.lib.stream import streamsession
 
-        params, client = self._call.params, self._call.client
-        title = {
-            "program_id": params["program"],
-            "description": "%s – %s" % (params.get("title", ""), kodiutil.kodi_string(20410)),
-        }
-        return self._play(lambda: streamsession.start_trailer(client, title))
+        return self._play(lambda: streamsession.open_title(self._call.client, dict(self._call.params, trailer=1)))
 
     def _play(self, start):
         """Get ready to play, open the stream with start() (returning (stream, proxy)), hand it to Kodi and keep it."""

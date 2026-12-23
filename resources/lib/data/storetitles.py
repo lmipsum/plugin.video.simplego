@@ -1,6 +1,6 @@
 """The on-demand store's titles as the lists show them, a film's HD and SD as one.
 
-From a rail, the rentals, the film search or a series' season.
+From a rail, the rentals, the film search, the favourite programmes or a series' season.
 
 kind: "program" (a film, an episode) or "series" (its seasons open, see ProgrammeViews.do_seasons).
 """
@@ -30,7 +30,7 @@ def from_asset(asset):
 
 
 def from_watchlist(item):
-    """Return an on-demand favourite programme (see on_demand) as from_asset: the list has its id's poster alone."""
+    """Return an on-demand favourite programme (see is_on_demand) as from_asset: the list has no poster, its id's is used."""
     return {
         "id": item["id"],
         "title": item.get("name") or "",
@@ -43,7 +43,7 @@ def from_watchlist(item):
     }
 
 
-def on_demand(item):
+def is_on_demand(item):
     """Return whether a favourite programme is an on-demand title (a Filmpremier film): played from the store."""
     return item.get("playback_type") == ON_DEMAND
 

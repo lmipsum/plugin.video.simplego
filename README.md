@@ -35,7 +35,7 @@ information page, by programme type.
 - *Continue watching*: where you left a programme off, here or in the Telekom apps.
 - *My content*: your channels, favourite programmes, rented titles and *Continue watching* in one menu.
 - *Filmpremier*: the web player's genres and film search; free, rented and subscribed films and
-  series play, with their trailers; the others say their price on the Telekom TV GO website.
+  series play, with their trailers; the others list their offers and prices, to rent or buy on the Telekom TV GO website.
   Renting and buying are left to the website. A front page offer of films, such as free films for a
   holiday, gets a highlighted main menu row while it runs.
 - Favourite channels and programmes, the channel order and watching positions are saved to your
@@ -89,7 +89,7 @@ add-on configurations.
      genres* on; *Location* *Remote path (Internet address)*; *Genres URL* `http://127.0.0.1:52100/genres.xml`.
 3. To remove it, disable or remove the configuration there.
 
-The settings' *TV menu* row shows when IPTV Simple Client last read the channels. The add-on exports
+The *Set up the TV menu…* row shows when IPTV Simple Client last read the channels. The add-on exports
 only while it does, on its schedule (*Refresh*) and right after a change that affects the files. The
 guide covers the days Kodi's own guide shows (*Settings → PVR & Live TV → Guide*). *Port* (52100)
 changes the addresses above.

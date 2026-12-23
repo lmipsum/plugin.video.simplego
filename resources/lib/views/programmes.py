@@ -50,7 +50,7 @@ class ProgrammeViews:
         titles = {
             item["id"]: storetitles.from_watchlist(item)
             for kind, item in typed_items
-            if kind == "program" and storetitles.on_demand(item)
+            if kind == "program" and storetitles.is_on_demand(item)
         }
         if titles:
             watches = self._store_watches(list(titles.values()))
@@ -89,7 +89,7 @@ class ProgrammeViews:
             known = {"start": item["start_utc"], "end": item["end_utc"]} if item.get("start_utc") and item.get("end_utc") else {}
             if kind == "series":  # its seasons, as its web page's "Évadok" (see do_seasons)
                 li.addContextMenuItems([unwatch])
-                if storetitles.on_demand(item):  # its episodes play as the store's films
+                if storetitles.is_on_demand(item):  # its episodes play as the store's films
                     known["on_demand"] = 1
                 seasons = self._call.url(action="seasons", id=item["id"], **known)
                 xbmcplugin.addDirectoryItem(self._call.handle, seasons, li, isFolder=True)

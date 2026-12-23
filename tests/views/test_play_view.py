@@ -63,7 +63,7 @@ def play(kodi, monkeypatch):
         started.append((channel, programme))
         return {"type": "dash"}, proxy
 
-    def start_vod(client, entry, station=None):
+    def start_vod(client, entry, station=None, laps=None):
         started.append((station, entry["start_time"]))
         return {"type": "dash"}, proxy
 
