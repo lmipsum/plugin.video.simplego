@@ -293,6 +293,7 @@ def _set_continue_info(tag, row, page, year, programme_cast):
     if year:  # Estuary's info page puts it after the title
         tag.setYear(year)
     tag.setPlot(page.get("plot") or "")
+    tag.setGenres(page.get("genres") or [])
     if row.channel:  # an on-demand title's position has none
         tag.setStudios([row.channel["name"]])
     rows.set_credits(tag, programme_cast)

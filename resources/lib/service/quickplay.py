@@ -64,16 +64,7 @@ def run(argv, started):
         resolveditem.resolve_nothing(handle)
         return True
     if "error" in result:
-        addon = xbmcaddon.Addon()
-        _log("play failed: %s" % result.get("message"), xbmc.LOGWARNING)
-        if result.get("offer"):
-            playmessages.offer_instead(argv[0], addon.getLocalizedString(playmessages.ERRORS[result["error"]]), result["offer"])
-        elif result["error"] in playmessages.ERRORS:
-            xbmcgui.Dialog().ok(addon.getAddonInfo("name"), addon.getLocalizedString(playmessages.ERRORS[result["error"]]))
-        else:
-            xbmcgui.Dialog().notification(
-                addon.getAddonInfo("name"), (result.get("message") or "")[:120], xbmcgui.NOTIFICATION_ERROR
-            )
+        _tell(argv[0], params, result)
         resolveditem.resolve_nothing(handle)
         return True
     answered = time.time()
@@ -87,6 +78,20 @@ def run(argv, started):
         xbmc.LOGDEBUG,
     )
     return True
+
+
+def _tell(base, params, result):
+    """Say why nothing plays (the service's error answer, see playservice): its own message, Kodi's, or the provider's words."""
+    addon = xbmcaddon.Addon()
+    _log("play failed: %s" % result.get("message"), xbmc.LOGWARNING)
+    if result.get("offer"):
+        playmessages.offer_instead(base, addon.getLocalizedString(playmessages.ERRORS[result["error"]]), result["offer"])
+    elif result["error"] in playmessages.KODI_WORDED:
+        playmessages.tell_unplayable(params.get("title"))  # a channel's play has none: Kodi's general words
+    elif result["error"] in playmessages.ERRORS:
+        xbmcgui.Dialog().ok(addon.getAddonInfo("name"), addon.getLocalizedString(playmessages.ERRORS[result["error"]]))
+    else:
+        xbmcgui.Dialog().notification(addon.getAddonInfo("name"), (result.get("message") or "")[:120], xbmcgui.NOTIFICATION_ERROR)
 
 
 def ask(path, timeout, **query):

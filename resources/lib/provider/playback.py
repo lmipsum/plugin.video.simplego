@@ -30,6 +30,9 @@ CODE_NOT_IN_ARCHIVE = 2401
 CODE_CATCHUP_EXPIRED = 2425
 CODE_NOT_SUBSCRIBED = 3097
 CODE_STREAM_LIMIT = 2413
+# "No DRM configuration for platform" (HTTP 469): a video for other devices only, as the 4K one of
+# "4K teszt (díjmentes)" (seen 2026-12-23 on the TV).
+CODE_DEVICE_UNSUPPORTED = 3067
 
 # Seconds between beacons when the roll names no interval.
 DEFAULT_BEACON_INTERVAL = 240
@@ -253,6 +256,7 @@ class Playback:
         :raises errors.ArchiveUnavailableError: the archive has not got it
         :raises errors.CatchupExpiredError: its catch-up time is over (when varies by channel, see continuelist)
         :raises errors.NotSubscribedError: the channel is outside the subscription
+        :raises errors.DeviceUnsupportedError: the video is not for this device
         """
         channel_id = channel["id"] if channel else None
         try:
@@ -269,6 +273,8 @@ class Playback:
                 raise errors.CatchupExpiredError(str(e)) from e
             elif e.code == CODE_NOT_SUBSCRIBED:
                 raise errors.NotSubscribedError(str(e)) from e
+            elif e.code == CODE_DEVICE_UNSUPPORTED:
+                raise errors.DeviceUnsupportedError(str(e)) from e
             elif e.code == CODE_STREAM_LIMIT:
                 # Stream limit: leftover sessions still count. Closed only here, not on
                 # every start, to save a round trip per channel switch.

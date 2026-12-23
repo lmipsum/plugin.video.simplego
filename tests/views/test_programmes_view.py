@@ -39,7 +39,7 @@ def test_favourite_programme_rows_have_plots_types_posters_and_film_years(monkey
     tags = [li.getVideoInfoTag() for li in added]
     assert [(t["Plot"], t["MediaType"]) for t in tags] == [("Plot of S1", "tvshow"), ("Plot of P1", "movie")]
     # The series' own poster for a series, the programme's for a single one.
-    assert added[0].art["poster"].endswith("/series/s1/2x3/keyartxlarge.jpg")
+    assert added[0].art["poster"].endswith("/series/s1/2x3/posterxlarge.jpg")
     assert added[1].art["poster"].endswith("/program/p1/2x3/keyartxlarge.jpg")
     # In the row, Kodi's icon by type; no thumb, which the row would show instead.
     assert [li.art["icon"] for li in added] == ["DefaultTVShows.png", "DefaultMovies.png"]
@@ -49,6 +49,56 @@ def test_favourite_programme_rows_have_plots_types_posters_and_film_years(monkey
     assert all(li.properties["hide_add_remove_favourite"] == "true" for li in added)
     # A click opens a series' seasons or picks a programme's airing: never a playable item.
     assert all(li.properties.get("IsPlayable") != "true" for li in added)
+
+
+def test_a_favourite_filmpremier_film_plays_from_the_store_or_says_its_offers(kodi, monkeypatch):
+    import xbmcgui
+    import xbmcplugin
+
+    from resources.lib import plugin
+    from resources.lib.data import infopages
+
+    added, menus = [], []
+    add = lambda handle, url, li, isFolder=False: added.append((url, li))  # noqa: E731
+    monkeypatch.setattr(xbmcplugin, "addDirectoryItem", add, raising=False)
+    monkeypatch.setattr(xbmcgui.ListItem, "addContextMenuItems", lambda self, items: menus.append(items), raising=False)
+    monkeypatch.setattr(infopages, "pages_for", lambda client, keys, out_dir, full=True: {})
+    watch = {"runtime_seconds": 6000, "end": "2026-12-28T22:59:00Z", "video": {"id": "V"}}
+
+    class Client:
+        authed = True
+
+        def watchlist(self):
+            films = [{"id": "fake_1_movie", "name": "Kódjátszma"}, {"id": "fake_2_movie", "name": "Michael"}]
+            return [{"id": "P1", "name": "Film"}] + [dict(f, playback_type="VOD", release_year="2014") for f in films]
+
+        def rented_titles(self):
+            return [{"id": "fake_2_movie"}]
+
+        def watch_actions(self, program_ids, fresh=()):
+            assert program_ids == ["fake_1_movie", "fake_2_movie"]  # the on-demand ones alone
+            assert fresh == {"fake_2_movie"}  # rented: its kept "does not play" asked again, as in the store's lists
+            return {"fake_1_movie": None, "fake_2_movie": watch}
+
+        def with_trailers(self, program_ids):
+            return {"fake_1_movie"}
+
+        def bookmarks(self, details=False):
+            return []
+
+    monkeypatch.setattr(clientfactory, "make_client", Client)
+    plugin.Plugin(["plugin://plugin.video.simplego/", "1", "?action=watchlist"]).run()
+    (film, _), (rentable_url, rentable), (michael_url, michael) = added
+    assert "action=pick" in film  # from its airings, as before
+    # Not rented: greyed, a click says its offers; Michael plays here, a film of Kodi's with its year.
+    assert "action=store_unavailable" in rentable_url and rentable.properties["IsPlayable"] == "false"
+    # Not rented, but its trailer plays from Kodi's film information; Michael has none.
+    trailer = rentable.getVideoInfoTag()["Trailer"]
+    assert "action=trailer" in trailer and "program=fake_1_movie" in trailer and "Trailer" not in michael.getVideoInfoTag()
+    assert "action=vod" in michael_url and michael.properties["IsPlayable"] == "true" and michael.label == "Michael (2014)"
+    assert michael.getVideoInfoTag()["Year"] == 2014
+    assert michael.art["poster"].endswith("/program/fake-2-movie/2x3/keyartxlarge.jpg")
+    assert all(menu[0][0] == "Remove from favourites" and "on=0" in menu[0][1] for menu in menus)
 
 
 @pytest.fixture

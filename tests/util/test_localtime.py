@@ -50,3 +50,20 @@ def test_dates_take_kodis_day_and_month_names_and_its_numbers_without_a_leading_
 def test_an_escaped_percent_in_a_date_format_stays_as_it_is(region):
     region["dateshort"] = "%#m/%#d/%Y %%d"
     assert localtime.local_date(EARLY) == "10/5/2026 %d"
+
+
+def test_a_date_past_a_32_bit_time_t_is_still_written_as_the_tvs_android_cannot(region, monkeypatch):
+    from resources.lib.util import isotime
+
+    real = time.localtime
+
+    def localtime_32_bit(stamp=None):  # the TV's: nothing past 2038-01-19
+        if stamp is not None and stamp > 2**31 - 1:
+            raise OverflowError("timestamp out of range for platform time_t")
+        return real(stamp)
+
+    monkeypatch.setattr(localtime.time, "localtime", localtime_32_bit)
+    # The provider's "4K teszt" plays until 2050-12-29 (seen 2026-12-23): its local date, as today's offset has it.
+    stamp = isotime.stamp("2050-06-15T10:00:00Z")
+    assert localtime.local_date(stamp) == "2050.06.15."
+    assert localtime.local_clock(stamp) == time.strftime("%H:%M", time.gmtime(stamp + real().tm_gmtoff))

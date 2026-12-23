@@ -83,11 +83,34 @@ def start_vod(client, entry, station=None, laps=None, ask_resume=None):
     :return: see start_stream
     :raises provider.errors.CatchupExpiredError: it cannot be watched now
     """
-    laps = laps or (lambda step: None)
     _refuse_untrusted()
     watch = client.watch_action(entry["program_id"])
     if not watch:
         raise provider.errors.CatchupExpiredError("%s cannot be watched now" % entry["program_id"])
+    stream, proxy = _start_title(client, entry, watch, station, laps, ask_resume, kept_position=client.authed)
+    infopages.keep_plot(watch["program_id"], stream["details"]["plot"], kodiutil.PROFILE)
+    return stream, proxy
+
+
+def start_trailer(client, entry, laps=None):
+    """Open the stream session and proxy of an on-demand title's trailer: from its start, its position neither asked nor kept.
+
+    :param entry: the title's program_id and description (its title, see start_vod)
+    :raises provider.errors.UnplayableError: it has no trailer (any more)
+    """
+    _refuse_untrusted()
+    trailer = client.trailer_action(entry["program_id"])
+    if not trailer:
+        raise provider.errors.UnplayableError("%s has no trailer" % entry["program_id"])
+    return _start_title(client, entry, trailer, None, laps, None, kept_position=False)
+
+
+def _start_title(client, entry, watch, station, laps, ask_resume, kept_position):
+    """Open an on-demand title's video (its watch action or its trailer, see start_vod) and its proxy.
+
+    :param kept_position: whether its position is resumed from and kept (a trailer's is not)
+    """
+    laps = laps or (lambda step: None)
     runtime = float(watch.get("runtime_seconds") or 0)
     # As a programme played from its beginning that lasts the title's runtime (see playitem).
     start = entry.get("start_time") or isotime.iso(time.time())
@@ -99,8 +122,7 @@ def start_vod(client, entry, station=None, laps=None, ask_resume=None):
     stream = client.play_vod(watch, laps)
     stream.update(channel=channel, programme=programme, vod=True, logo=shown.get("logo"))
     stream["details"] = guidedata.details(entry)
-    stream["bookmark"] = watch if client.authed else None
-    infopages.keep_plot(watch["program_id"], stream["details"]["plot"], kodiutil.PROFILE)
+    stream["bookmark"] = watch if kept_position else None
     start_at = _start_position(client, stream, None, ask_resume)
     laps("position")
     proxy = make_proxy(client, stream, start_at=start_at, unlocked=unlocked)

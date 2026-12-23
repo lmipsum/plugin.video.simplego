@@ -607,3 +607,43 @@ msgstr "IPTV Simple Client"
 msgctxt "#30281"
 msgid "Guide refresh"
 msgstr "Műsorújság frissítése"
+
+msgctxt "#30282"
+msgid "Filmpremier"
+msgstr "Filmpremier"
+
+msgctxt "#30283"
+msgid "Rented titles"
+msgstr "Kikölcsönzött tartalmaim"
+
+msgctxt "#30284"
+msgid "Next page"
+msgstr "Következő oldal"
+
+msgctxt "#30285"
+msgid "Available on the Telekom TV GO website:"
+msgstr "A Telekom TV GO weboldalán érhető el:"
+
+msgctxt "#30286"
+msgid "Until %s"
+msgstr "Eddig: %s"
+
+msgctxt "#30287"
+msgid "On the channels"
+msgstr "A csatornákon"
+
+msgctxt "#30288"
+msgid "Rent: %s"
+msgstr "Kölcsönzés: %s"
+
+msgctxt "#30289"
+msgid "Purchase: %s"
+msgstr "Megvásárlás: %s"
+
+msgctxt "#30290"
+msgid "%s subscription: %s/month"
+msgstr "%s előfizetés: %s/hó"
+
+msgctxt "#30291"
+msgid "My content"
+msgstr "Saját tartalmak"

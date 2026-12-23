@@ -172,6 +172,25 @@ def test_an_on_demand_title_without_a_watch_action_cannot_be_played(tmp_path, mo
     assert client.watch_action("fake_SVOD_Film_movie") is None
 
 
+# Its trailer, as the web player had a Filmpremier film's (2026-12-23).
+TRAILER = {
+    "runtime_seconds": 145,
+    "video": {"id": "hu001_1076_36118_trailer_HU_Jitp_Reach_SD"},
+    "program_id": "fake_36118_1076_movie",
+}
+
+
+def test_an_on_demand_titles_trailer_is_read_from_its_actions_rented_or_not(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, lambda path: {"actions": {"watch": [], "trailer": [TRAILER]}})
+    assert client.trailer_action("fake_36118") == TRAILER
+    assert client.personal.title_videos("fake_36118") == {"watch": None, "trailer": TRAILER}
+
+
+def test_a_trailer_without_a_video_is_none(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, lambda path: {"actions": {"trailer": [{}]}})
+    assert client.trailer_action("fake_36118_1076_movie") is None
+
+
 def test_an_on_demand_titles_position_is_saved_as_the_web_player_saves_it(tmp_path, monkeypatch):
     client, calls = _client(tmp_path, monkeypatch, lambda path: {})
     client.set_vod_bookmark(WATCH, 6600.25)  # the player's time at the end

@@ -367,3 +367,31 @@ def test_a_title_no_longer_watchable_is_said_so(kodi, monkeypatch):
     monkeypatch.setattr(VodClient, "watch_action", lambda self, program_id: None)
     with pytest.raises(provider.errors.CatchupExpiredError):
         streamsession.start_vod(VodClient(), {"program_id": "fake_F", "description": "Film"})
+
+
+def test_a_titles_trailer_plays_from_its_start_and_keeps_no_position(kodi, monkeypatch):
+    from resources.lib.stream import streamsession
+
+    monkeypatch.setattr(streamsession.parental, "gate", lambda client, channel, programme: None)
+    monkeypatch.setattr(streamsession, "make_proxy", lambda client, stream, start_at=None, unlocked=None: start_at)
+    trailer = {
+        "video": {"id": "hu001_F_trailer_SD", "video_id": "hu001_F_trailer"},
+        "runtime_seconds": 145,
+        "program_id": "fake_F",
+    }
+    monkeypatch.setattr(VodClient, "trailer_action", lambda self, program_id: trailer, raising=False)
+    played = []
+    monkeypatch.setattr(VodClient, "play_vod", lambda self, title, laps: played.append(title) or {"session": {}})
+    stream, start_at = streamsession.start_trailer(VodClient(), {"program_id": "fake_F", "description": "Film - Trailer"})
+    assert played == [trailer] and stream["channel"]["media_id"] == "hu001_F_trailer_SD"
+    # Not the film's position: neither resumed from nor saved (see Session).
+    assert start_at == 0 and stream["bookmark"] is None
+    assert stream["programme"]["end"] - streamsession.isotime.stamp(stream["programme"]["start"]) == 145
+
+
+def test_a_title_without_a_trailer_plays_none(kodi, monkeypatch):
+    from resources.lib.stream import streamsession
+
+    monkeypatch.setattr(VodClient, "trailer_action", lambda self, program_id: None, raising=False)
+    with pytest.raises(provider.errors.UnplayableError):
+        streamsession.start_trailer(VodClient(), {"program_id": "fake_F", "description": "Film"})

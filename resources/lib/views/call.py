@@ -69,7 +69,7 @@ class Call:
         """End the call as its action must for Kodi: a play resolved (with nothing), a listing ended."""
         if self.handle < 0:
             return
-        if self.action in ("play", "vod"):
+        if self.action in ("play", "vod", "trailer"):
             resolveditem.resolve_nothing(self.handle)
         elif routes.is_listing(self.action):
             xbmcplugin.endOfDirectory(self.handle, succeeded=ok)
