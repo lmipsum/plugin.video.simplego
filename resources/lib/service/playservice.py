@@ -78,6 +78,7 @@ class PlayService:
             self._token,
             {
                 "/play": lambda query: self.play(query.get("id", ""), query.get("media", ""), query.get("programme")),
+                "/vod": self.play_title,
                 "/list": lambda query: lists.list_view(query.get("scope") or None),
                 "/menu": lambda query: lists.menu_counts(),
             },
@@ -114,25 +115,59 @@ class PlayService:
             return answer
         return playitem.spec(session.stream, session.proxy.manifest, session.proxy.url, kodiutil.kodi_major())
 
+    def play_title(self, params):
+        """Open the on-demand title a play address names (see streamsession.open_title) and return its ListItem spec.
+
+        Played here like a channel: when Kodi plays a stopped item again by its old address, the sleeping proxy
+        opens the title again (see _sleep).
+
+        :return: as play's
+        """
+        try:
+            session = self._open_title(params)
+        except Exception as e:  # noqa: BLE001 - as play's
+            _log_unexpected(e)
+            return pluginrequests.error_answer(e)
+        return playitem.spec(session.stream, session.proxy.manifest, session.proxy.url, kodiutil.kodi_major())
+
     def _open(self, channel_id, media_id, programme):
-        """Open a stream and keep its session as the newest; return the streamsession.Session (see play)."""
+        """Open a channel's stream and keep its session as the newest; return the streamsession.Session (see play)."""
+        channel = {"id": channel_id, "media_id": media_id}
+        return self._keep(
+            lambda client, steps: streamsession.start_stream(client, channel, guidedata.from_param(programme), steps),
+            reopen=lambda: self._reopen(channel_id, media_id, programme),
+            renew=lambda why: self._renew_live(channel, why),
+        )
+
+    def _open_title(self, params, reopened_at=None):
+        """Open an on-demand title and keep its session as the newest (see play_title, _open)."""
+        opened = []  # (stream, proxy), once open
+
+        def start(client, steps):
+            opened.append(streamsession.open_title(client, params, steps, reopened_at))
+            return opened[0]
+
+        def reopen():
+            # At this stream's start: Kodi's item keeps it and seeks from there (see streamsession.open_title).
+            return self._reopen_title(params, opened[0][0]["programme"]["start"])
+
+        return self._keep(start, reopen=reopen)
+
+    def _keep(self, start, reopen, renew=None):
+        """Open a stream with start(client, steps), returning (stream, proxy); keep its session as the newest and return it.
+
+        :param reopen: see streamsession.Session
+        :param renew: see streamsession.Session; None for a stream that is not live
+        """
         started = time.time()
         steps = laps.Laps()
         with self._play_lock:
             steps("waiting")  # for a channel switch still opening
             client = self._shared_client()
-            channel = {"id": channel_id, "media_id": media_id}
-            stream, proxy = streamsession.start_stream(client, channel, guidedata.from_param(programme), steps)
+            stream, proxy = start(client, steps)
         # Read the stream's keys while Kodi is still setting up the player.
         proxy.prefetch()
-        session = streamsession.Session(
-            client,
-            stream,
-            proxy,
-            restart=self._restart,
-            reopen=lambda: self._reopen(channel_id, media_id, programme),
-            renew=lambda why: self._renew_live(channel, why),
-        )
+        session = streamsession.Session(client, stream, proxy, restart=self._restart, reopen=reopen, renew=renew)
         with self._lock:
             for playing in self._sessions:
                 playing.hold()
@@ -298,6 +333,14 @@ class PlayService:
         try:
             return self._open(channel_id, media_id, programme).proxy.base
         except Exception as e:  # noqa: BLE001 - the sleeping proxy answers that the stream is gone
+            _log_unexpected(e)
+            return None
+
+    def _reopen_title(self, params, start):
+        """Open an on-demand title again for a sleeping proxy, as _reopen does a channel; return its proxy's base, or None."""
+        try:
+            return self._open_title(params, reopened_at=start).proxy.base
+        except Exception as e:  # noqa: BLE001 - as _reopen's
             _log_unexpected(e)
             return None
 

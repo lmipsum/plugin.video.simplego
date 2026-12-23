@@ -79,10 +79,11 @@ class GuideBlock:
 
 
 def block_header(path, stations, date, offset, any_stations=False, fresh=None):
-    """Return a kept block's header ({"stations", "programmes"}) if still good for these stations; else None.
+    """Return a kept block's header ({"stations", "programmes", "max_age"}) if still good for these stations; else None.
 
     :param any_stations: accept whatever stations it was kept for (the caller checks)
-    :param fresh: how long a block not over yet stays good (default: by distance, see NEAR)
+    :param fresh: how long a block not over yet stays good (default: FAR_BLOCK_FRESH beyond NEAR, else the
+        provider's max-age kept with it; none kept: fetched again)
     """
     try:
         fetched = os.path.getmtime(path)

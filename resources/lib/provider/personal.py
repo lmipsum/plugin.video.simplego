@@ -254,7 +254,9 @@ class Personal:
         return [offer for kind in TITLE_OFFERS for offer in actions.get(kind) or []]
 
     def watch_action(self, program_id):
-        """Return an on-demand title's watch action: video (its id the media, video_id its position's), runtime_seconds, end.
+        """Return an on-demand title's watch action: "video", "runtime_seconds" and "end".
+
+        "video" has "id", the media to play, and "video_id", the id its position is saved under.
 
         Of a title with an HD and an SD video, the HD one: the provider lists it first (seen 2026-12-23).
 

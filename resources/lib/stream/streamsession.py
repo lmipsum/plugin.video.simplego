@@ -74,8 +74,33 @@ def scheduled_title(client, station, when=None):
     return entry
 
 
+def open_title(client, params, laps=None, reopened_at=None):
+    """Open the on-demand title a play address names (see views.store.title_url, tv.iptvfiles), or its trailer.
+
+    :param params: the address's parameters, one of:
+        "program", "title": a title alone (a store row's, Continue watching's); "then" says where it starts
+        (see guidedata.resume_flags), "trailer" plays its trailer instead;
+        "station", "start": a synthetic channel's programme; without "start" the one on now
+    :param reopened_at: the start of Kodi's item (see stream["programme"]): the title is opened again for Kodi
+        playing on (see playservice.PlayService._sleep), resumed without asking
+    :return: see start_stream
+    """
+    station = params.get("station")
+    if station:
+        entry = scheduled_title(client, station, reopened_at or params.get("start"))
+    else:
+        entry = {"program_id": params["program"], "description": params.get("title", "")}
+        entry["then"] = guidedata.resume_flags(params.get("then"))
+    if reopened_at:
+        entry = dict(entry, start_time=reopened_at, then={"resume": True})
+    if params.get("trailer"):
+        entry["description"] = "%s – %s" % (entry["description"], kodiutil.kodi_string(20410))
+        return start_trailer(client, entry, laps)
+    return start_vod(client, entry, station, laps)
+
+
 def start_vod(client, entry, station=None, laps=None, ask_resume=None):
-    """Open the stream session and proxy of an on-demand title: a synthetic channel's programme, or one from Continue watching.
+    """Open an on-demand title's stream session and proxy: a synthetic channel's programme, a store or Continue watching title.
 
     :param entry: the title's guide entry (see scheduled_title), or for a title alone its program_id, description
         (its title) and where to start, "then" (as a play's tail sets it, see guidedata.resume_flags)
@@ -117,7 +142,7 @@ def _start_title(client, entry, watch, station, laps, ask_resume, kept_position)
     programme = dict(entry.get("then") or {}, start=start, end=isotime.stamp(start) + runtime)
     shown = (client.channel_of(station) or {}) if station else {}
     channel = {"id": station or entry["program_id"], "media_id": watch["video"]["id"], "name": shown.get("name")}
-    unlocked = parental.gate(client, channel, dict(programme, age=guidedata.rating_age(entry.get("ratings"))))
+    unlocked = parental.gate(client, channel, dict(programme, age=_title_age(client, entry)))
     laps("parental")
     stream = client.play_vod(watch, laps)
     stream.update(channel=channel, programme=programme, vod=True, logo=shown.get("logo"))
@@ -128,6 +153,23 @@ def _start_title(client, entry, watch, station, laps, ask_resume, kept_position)
     proxy = make_proxy(client, stream, start_at=start_at, unlocked=unlocked)
     laps("proxy")
     return stream, proxy
+
+
+def _title_age(client, entry):
+    """Return the age an on-demand title is rated for (see guidedata.rating_age); None: unrated.
+
+    A guide entry has its rating; a title alone (a store row's, Continue watching's) is looked up on its info
+    page, with a parental lock only (about 0.1 s, seen 2026-12-23). A failed lookup counts as unrated, logged.
+    """
+    if "ratings" not in entry:
+        if not parental.lock_on(client):
+            return None
+        try:
+            entry = client.details("program", entry["program_id"])
+        except provider.ApiError as e:
+            kodiutil.log("rating unavailable, taken as unrated: %s" % e, xbmc.LOGWARNING)
+            return None
+    return guidedata.rating_age(entry.get("ratings"))
 
 
 def _refuse_untrusted():
@@ -268,7 +310,7 @@ def make_proxy(client, stream, start_at=None, part=None, unlocked=None):
         http,
         stream["license_url"],
         # Asked again for each licence: the access token in them expires after about an hour. A title's
-        # name no channel (see provider.playback.Playback.play_vod).
+        # headers name no channel (see provider.playback.Playback.play_vod).
         lambda: client.licence_headers(None if stream.get("vod") else channel["id"]),
         kodiutil.log,
         on_refused=licence_refused,

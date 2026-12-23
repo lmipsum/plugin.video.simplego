@@ -334,7 +334,7 @@ class ManifestRewriter:
 
         The provider lists fragments up to the end of the window asked for, and the recording may
         end before it (seen 2026-12-14: a programme's last 2 s, HTTP 404). ISA retries such a
-        fragment for good: the picture stops instead of the programme ending. Each track is checked
+        fragment endlessly: the picture stops instead of the programme ending. Each track is checked
         once, from its last fragment back (in parallel); what is read stays known for the key search.
         """
         timed = (a for a in dash.adaptation_sets(mpd) if dash.SEGMENT_TEMPLATE.search(a))

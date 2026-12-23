@@ -156,7 +156,7 @@ class Playback:
         return self._stream(session, roll, laps, manifest, web_manifest if full_hd else None, restart, window_end)
 
     def play_vod(self, title, laps=None):
-        """Open an on-demand title's session: a synthetic channel's programme (see channels._synthetic).
+        """Open an on-demand title's session: a synthetic channel's programme, a store title or one from Continue watching.
 
         As the web player opens it: no start time, no channel (ApplicationToken), beacons not live.
 
@@ -184,7 +184,7 @@ class Playback:
         )
 
     def _get_ready_to_roll(self, channel_id):
-        """Log in to the startup page and register the device once per access token (and profile), like the web client."""
+        """Fetch the startup page and register the device once per access token (and profile), like the web client."""
         self._api.bootstrap()
         if self._state.get("registered_token") != self._registration_mark():
             self._register_device(channel_id)

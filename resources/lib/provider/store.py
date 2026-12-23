@@ -30,8 +30,8 @@ CATEGORIES_KEY = "categories"
 PAGE_KEY = "page:"
 FEATURED_KEY = "featured"
 TITLES_KEY = "titles:"
-# A title's watch action and whether it has a trailer (see title_videos).
-VIDEOS_KEY = "videos:"
+# A title's watch action and whether it has a trailer (see _title_states).
+STATES_KEY = "states:"
 
 
 class Store:
@@ -70,7 +70,7 @@ class Store:
 
         The others open a title, a channel or another site (seen 2026-12-23: of 11 slides, the gift
         films' alone opened a rail). "note" is the slide's subtitle ("DECEMBER 23-TÓL 28-IG"), "image" its
-        picture; "rail" as rails()'. None of them without a front page.
+        picture; "rail" as rails()'. [] without a front page.
         """
         menu, main = self.categories()
         front = next((c for c in menu if c.get("page_id") == main), None)
@@ -159,14 +159,14 @@ class Store:
 
         :param fresh: ids whose kept "none" is asked again (rented since, say)
         """
-        return {i: videos["watch"] for i, videos in self.title_videos(program_ids, fresh).items()}
+        return {i: state["watch"] for i, state in self._title_states(program_ids, fresh).items()}
 
     def with_trailers(self, program_ids):
         """Return those of the titles that have a trailer (see personal.Personal.trailer_action), as watch_actions keeps them."""
-        return {i for i, videos in self.title_videos(program_ids).items() if videos["trailer"]}
+        return {i for i, state in self._title_states(program_ids).items() if state["has_trailer"]}
 
-    def title_videos(self, program_ids, fresh=()):
-        """Return {program id: {"watch": its watch action or None, "trailer": whether it has one}}, kept for KEPT_TTL.
+    def _title_states(self, program_ids, fresh=()):
+        """Return {program id: {"watch": its watch action or None, "has_trailer": bool}}, kept for KEPT_TTL.
 
         A few at a time, as the guide's blocks; one the provider did not answer is left out, not kept.
 
@@ -176,7 +176,7 @@ class Store:
         kept = self._kept.read().get("kept") or {}
         found = {}
         for i in program_ids:
-            entry = kept.get(VIDEOS_KEY + i)
+            entry = kept.get(STATES_KEY + i)
             if entry and entry["at"] + KEPT_TTL > now and not (entry["data"]["watch"] is None and i in fresh):
                 found[i] = entry["data"]
         wanted = [i for i in dict.fromkeys(program_ids) if i not in found]
@@ -185,13 +185,13 @@ class Store:
         from concurrent.futures import ThreadPoolExecutor
 
         with ThreadPoolExecutor(max_workers=WATCH_WORKERS) as pool:
-            fetched = dict(zip(wanted, pool.map(self._fetch_videos, wanted)))
+            fetched = dict(zip(wanted, pool.map(self._fetch_state, wanted)))
         answered = {i: v for i, v in fetched.items() if v is not None}
-        self._keep({VIDEOS_KEY + i: v for i, v in answered.items()}, now)
+        self._keep({STATES_KEY + i: v for i, v in answered.items()}, now)
         return dict(found, **answered)
 
-    def _fetch_videos(self, program_id):
-        """Return a title's {"watch": its watch action with WATCH_FIELDS or None, "trailer": bool}; None if unanswered."""
+    def _fetch_state(self, program_id):
+        """Return a title's {"watch": its watch action with WATCH_FIELDS or None, "has_trailer": bool}; None if unanswered."""
         try:
             videos = self._title_videos(program_id)
         except errors.ApiError:
@@ -201,7 +201,7 @@ class Store:
             slim = {k: watch[k] for k in WATCH_FIELDS if k in watch}
             slim["video"] = {k: watch["video"][k] for k in VIDEO_FIELDS if k in watch["video"]}
             watch = slim
-        return {"watch": watch, "trailer": videos["trailer"] is not None}
+        return {"watch": watch, "has_trailer": videos["trailer"] is not None}
 
     def forget(self):
         """Forget the kept answers: what one account may watch is not another's (a logout)."""
@@ -248,8 +248,8 @@ def _lists_titles(component):
 
 
 def _end_point(name):
-    """Return the path of a store end point named as its rails name theirs ("home/component/<id>/assets")."""
-    # Named so, a "/home/..." literal is no local path to the Kodi reviewers' checker (kdk's py.absolute-path).
+    """Return a store end point's path from its name as the rails give it ("home/component/<id>/assets")."""
+    # Built, not written as a "/home/..." literal: kdk's py.absolute-path check takes that for a local path.
     return "/" + name.lstrip("/")
 
 

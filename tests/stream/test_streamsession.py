@@ -295,6 +295,9 @@ class VodClient:
     def __init__(self):
         self.saved = []
 
+    def parental_lock_enabled(self, fetch=True):
+        return False
+
     def watch_action(self, program_id):
         assert program_id == FILM["program_id"]
         return WATCH
@@ -361,6 +364,23 @@ def test_a_title_from_continue_watching_starts_as_its_pick_says(kodi, monkeypatc
     assert asked == []  # picked: not asked again
 
 
+@pytest.mark.parametrize(("lock", "looked_up", "age"), [(True, ["fake_F"], 18), (False, [], None)])
+def test_a_title_alone_is_rated_by_its_info_page_under_a_lock(kodi, monkeypatch, lock, looked_up, age):
+    # A store row or Continue watching passes no rating: an 18 film must not count as unrated (see parental.locked).
+    from resources.lib.stream import streamsession
+
+    gated, asked = [], []
+    monkeypatch.setattr(streamsession.parental, "lock_on", lambda client: lock)
+    monkeypatch.setattr(streamsession.parental, "gate", lambda client, channel, programme: gated.append(programme))
+    monkeypatch.setattr(streamsession.infopages, "keep_plot", lambda *args: None)
+    monkeypatch.setattr(streamsession, "make_proxy", lambda client, stream, start_at=None, unlocked=None: start_at)
+    monkeypatch.setattr(
+        VodClient, "details", lambda self, kind, item_id: asked.append(item_id) or {"ratings": "18"}, raising=False
+    )
+    streamsession.start_vod(VodClient(), {"program_id": "fake_F", "description": "Film", "then": {"resume": False}})
+    assert asked == looked_up and gated[0]["age"] == age
+
+
 def test_a_title_no_longer_watchable_is_said_so(kodi, monkeypatch):
     from resources.lib.stream import streamsession
 
@@ -395,3 +415,25 @@ def test_a_title_without_a_trailer_plays_none(kodi, monkeypatch):
     monkeypatch.setattr(VodClient, "trailer_action", lambda self, program_id: None, raising=False)
     with pytest.raises(provider.errors.UnplayableError):
         streamsession.start_trailer(VodClient(), {"program_id": "fake_F", "description": "Film"})
+
+
+def test_a_play_address_opens_its_title_its_trailer_or_its_channels_programme(kodi, monkeypatch):
+    from resources.lib.stream import streamsession
+
+    opened = []
+    monkeypatch.setattr(streamsession, "start_vod", lambda client, entry, station, laps: opened.append((entry, station)))
+    monkeypatch.setattr(streamsession, "start_trailer", lambda client, entry, laps: opened.append((entry, "trailer")))
+    monkeypatch.setattr(streamsession, "scheduled_title", lambda client, station, when: {"program_id": "fake_F", "at": when})
+    client = VodClient()
+    streamsession.open_title(client, {"program": "fake_F", "title": "Film", "then": "resume"})
+    streamsession.open_title(client, {"program": "fake_F", "title": "Film", "trailer": 1})
+    streamsession.open_title(client, {"station": "SYNTHETIC_12", "start": "2026-12-23T19:00:00Z"})
+    # Opened again for Kodi's item: where it started, Kodi resuming itself (nothing asked).
+    streamsession.open_title(client, {"station": "SYNTHETIC_12"}, reopened_at="2026-12-23T19:00:00Z")
+    assert opened[0] == ({"program_id": "fake_F", "description": "Film", "then": {"resume": True}}, None)
+    assert opened[1][0]["description"].startswith("Film – ") and opened[1][1] == "trailer"
+    assert opened[2] == ({"program_id": "fake_F", "at": "2026-12-23T19:00:00Z"}, "SYNTHETIC_12")
+    assert opened[3] == (
+        {"program_id": "fake_F", "at": "2026-12-23T19:00:00Z", "start_time": "2026-12-23T19:00:00Z", "then": {"resume": True}},
+        "SYNTHETIC_12",
+    )

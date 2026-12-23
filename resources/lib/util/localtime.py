@@ -63,8 +63,8 @@ def _local(stamp):
     """Return a timestamp's local time (time.localtime's struct), also past what the platform's time_t holds.
 
     The TV's Android has a 32-bit time_t: a title playable "until 2050-12-29" (the provider's "4K teszt",
-    seen 2026-12-23) is past 2038. There the local time is the UTC one with today's offset from it: a
-    summer time then may differ by an hour: a date shows none of it, a clock that far off may be an hour out.
+    seen 2026-12-23) is past 2038. There it is the UTC time plus today's offset: the date is right, the
+    clock may be an hour out if summer time differs then.
     """
     try:
         return time.localtime(stamp)
