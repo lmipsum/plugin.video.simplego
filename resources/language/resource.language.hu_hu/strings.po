@@ -553,8 +553,8 @@ msgid "Where the service offers it. Off: 720p."
 msgstr "Ahol a szolgáltatás kínálja. Kikapcsolva: 720p."
 
 msgctxt "#30268"
-msgid "Tap the address to log in on this device, or scan the QR code with another phone on the same Wi-Fi. On the page that opens, log in with your Telekom TV GO e-mail address and password, then copy the address of the page you land on from the address bar, paste it and send it. This window closes by itself. Back = cancel."
-msgstr "Koppints a címre a belépéshez ezen az eszközön, vagy olvasd be a QR-kódot egy másik, azonos Wi-Fi-n lévő telefonnal. A megnyíló oldalon lépj be a Telekom TV GO e-mail-címeddel és jelszavaddal, majd a belépés után megjelenő oldal címét másold ki a címsorból, illeszd be, és küldd el. Az ablak magától bezárul. Vissza = mégsem."
+msgid "Scan the QR code with your phone on the same Wi-Fi as Kodi, or, with Kodi on a phone or tablet, tap the address to log in on it. On the page that opens, log in with your Telekom TV GO e-mail address and password, then copy the address of the page you land on from the address bar, paste it and send it. This window closes by itself. Back = cancel."
+msgstr "Olvasd be a QR-kódot a Kodival azonos Wi-Fi-n lévő telefonoddal, vagy ha a Kodi telefonon vagy tableten fut, koppints a címre a belépéshez rajta. A megnyíló oldalon lépj be a Telekom TV GO e-mail-címeddel és jelszavaddal, majd a belépés után megjelenő oldal címét másold ki a címsorból, illeszd be, és küldd el. Az ablak magától bezárul. Vissza = mégsem."
 
 msgctxt "#30269"
 msgid "Expired"

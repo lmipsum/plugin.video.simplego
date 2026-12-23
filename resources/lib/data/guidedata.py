@@ -17,16 +17,16 @@ NO_RESTART_FLAG = "rn"
 ADULT_AGE = 19
 
 
-def param(p, known_age=True, then=None):
+def param(p, known_age=True, start_choice=None):
     """Return the plugin URL's value for a guide programme (also the XMLTV catchup-id).
 
     :param known_age: False: a missing rating is looked up in the guide at play time
-    :param then: KODI_RESUME for a list item with Kodi's resume point (see kodi_resume)
+    :param start_choice: KODI_RESUME for a list item with Kodi's resume point (see kodi_resume)
     """
     flags = p.get("content_flags") if isinstance(p.get("content_flags"), list) else []
     age = rating_age(p.get("ratings"))
     parts = [p["start_time"], p["end_time"], ".".join(flags), ("" if known_age else "?") if age is None else str(age)]
-    return SEPARATOR.join(parts + ([then] if then else []))
+    return SEPARATOR.join(parts + ([start_choice] if start_choice else []))
 
 
 def bookmark_id(station, start, end):
@@ -116,18 +116,18 @@ def kodi_resume(param, argv):
     return head + sep + kodi_answer(tail, argv)
 
 
-def kodi_answer(then, argv):
-    """Return what to do (RESUME, FROM_START, CONTINUE) with Kodi's answer in place of KODI_RESUME (see param)."""
-    if then != KODI_RESUME:
-        return then
+def kodi_answer(start_choice, argv):
+    """Return a start choice (RESUME, FROM_START, CONTINUE) with Kodi's answer in place of KODI_RESUME (see param)."""
+    if start_choice != KODI_RESUME:
+        return start_choice
     return RESUME if len(argv) > 3 and argv[3] == "resume:true" else FROM_START
 
 
-def resume_flags(then):
-    """Return what a play's tail (RESUME, FROM_START, CONTINUE) sets on its programme: "resume" or "continue"."""
-    if then in (RESUME, FROM_START):
-        return {"resume": then == RESUME}
-    return {"continue": True} if then == CONTINUE else {}
+def resume_flags(start_choice):
+    """Return what a play's start choice (RESUME, FROM_START, CONTINUE) sets on its programme: "resume" or "continue"."""
+    if start_choice in (RESUME, FROM_START):
+        return {"resume": start_choice == RESUME}
+    return {"continue": True} if start_choice == CONTINUE else {}
 
 
 # A programme's 16:9 picture by its id, for guide data without an image.

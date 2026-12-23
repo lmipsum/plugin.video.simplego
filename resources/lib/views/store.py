@@ -237,7 +237,7 @@ class TitleRows:
 
 def positions_of(client):
     """Return {program id: the account's position} in on-demand titles (see continuelist.on_demand)."""
-    marks = continuelist.on_demand(client.bookmarks()) if client.authed else []
+    marks = continuelist.on_demand(client.bookmarks(details=True)) if client.authed else []
     return {m["program_id"]: m for m in marks}
 
 

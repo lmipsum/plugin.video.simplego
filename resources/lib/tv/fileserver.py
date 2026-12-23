@@ -61,7 +61,7 @@ class FileServer:
         self.port = None  # the port it serves on; None: not serving
 
     def serve(self, port):
-        """Serve on this port, after the one served on before; return whether the port could be had."""
+        """Stop serving on the current port, if any, and serve on this one; return whether this port could be taken."""
         self.stop()
         try:
             self._server = localserver.start(self._answer, host=HOST, port=port)

@@ -16,7 +16,6 @@ ADDON_PATH = xbmcvfs.translatePath(_addon.getAddonInfo("path"))
 
 # The platform checks live with the fast path's (see kodienv).
 android = kodienv.android
-phone_or_tablet = kodienv.phone_or_tablet
 untrusted_widevine = kodienv.untrusted_widevine
 isa_ready = kodienv.isa_ready
 
@@ -115,7 +114,7 @@ def open_settings():
 
 def json_rpc(method, **params):
     """Make a JSON-RPC call and return its result; None if Kodi answered with an error."""
-    import json  # only here: the service's file server starts before it (see tv.fileserver)
+    import json  # here, not at the top: the service's file server starts before the rest is imported (see tv.fileserver)
 
     reply = xbmc.executeJSONRPC(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
     try:

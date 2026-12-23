@@ -364,6 +364,9 @@ def test_a_filmklub_title_is_listed_picked_and_resumed_where_it_was_left_off(kod
         def watch_action(self, program_id):
             return dict(REAL_WATCH, program_id=program_id)
 
+        def parental_lock_enabled(self, fetch=True):
+            return False
+
         def is_logged_in(self):
             return True
 
