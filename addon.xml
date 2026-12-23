@@ -33,6 +33,7 @@
         <news>v1.0.0 (2026-12-23)
 - Resuming from Continue watching asks once, starts where it was left off, no Kodi exit
 - The Kodi TV menu is set up in IPTV Simple, and the guide refreshes faster
+- Kodi TV: IPTV Simple's source must point to the address the settings show again
 - A programme watched back ends at its end, and its position is saved there
 - The FilmKlub channel's films play in the channel list, Kodi's TV and Continue watching
 - The Filmpremier films and series play in the add-on, the rented ones under My content
