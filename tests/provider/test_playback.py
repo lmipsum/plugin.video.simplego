@@ -68,6 +68,13 @@ def test_play_live_takes_the_servers_refusal_for_not_subscribed(tmp_path):
         plays.play_live({"id": "1417", "media_id": "LIVE$530"})
 
 
+def test_a_video_not_for_this_device_is_said_so(tmp_path):
+    # "4K teszt (díjmentes)"'s 4K video on the TV (seen 2026-12-23): HTTP 469, code 3067.
+    plays, _, _ = _playback(tmp_path, roll=lambda body: playback.CODE_DEVICE_UNSUPPORTED)
+    with pytest.raises(provider.errors.DeviceUnsupportedError):
+        plays.play_vod({"video": {"id": "hu001_412442_4K_Jitp_Reach_4K"}})
+
+
 class _Readds(FakeAuth):
     """A login that counts the device's attaching again."""
 

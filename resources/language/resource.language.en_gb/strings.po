@@ -607,3 +607,43 @@ msgstr ""
 msgctxt "#30281"
 msgid "Guide refresh"
 msgstr ""
+
+msgctxt "#30282"
+msgid "Filmpremier"
+msgstr ""
+
+msgctxt "#30283"
+msgid "Rented titles"
+msgstr ""
+
+msgctxt "#30284"
+msgid "Next page"
+msgstr ""
+
+msgctxt "#30285"
+msgid "Available on the Telekom TV GO website:"
+msgstr ""
+
+msgctxt "#30286"
+msgid "Until %s"
+msgstr ""
+
+msgctxt "#30287"
+msgid "On the channels"
+msgstr ""
+
+msgctxt "#30288"
+msgid "Rent: %s"
+msgstr ""
+
+msgctxt "#30289"
+msgid "Purchase: %s"
+msgstr ""
+
+msgctxt "#30290"
+msgid "%s subscription: %s/month"
+msgstr ""
+
+msgctxt "#30291"
+msgid "My content"
+msgstr ""

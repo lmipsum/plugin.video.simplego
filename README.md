@@ -33,6 +33,11 @@ information page, by programme type.
 - Watching back: your favourite programmes' airings in a picker (a series by its seasons), any
   programme of the last 7 days in the TV menu's guide.
 - *Continue watching*: where you left a programme off, here or in the Telekom apps.
+- *My content*: your channels, favourite programmes, rented titles and *Continue watching* in one menu.
+- *Filmpremier*: the web player's genres and film search; free, rented and subscribed films and
+  series play, with their trailers; the others say their price on the Telekom TV GO website.
+  Renting and buying are left to the website. A front page offer of films, such as free films for a
+  holiday, gets a highlighted main menu row while it runs.
 - Favourite channels and programmes, the channel order and watching positions are saved to your
   account, so the web and the mobile app show them too.
 - Parental lock with the account's PIN, as in the Telekom apps: by age rating, per programme, wherever

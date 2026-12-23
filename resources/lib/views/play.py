@@ -77,6 +77,17 @@ class PlayViews:
             lambda: streamsession.start_vod(client, streamsession.scheduled_title(client, station, params.get("start")), station)
         )
 
+    def do_trailer(self):
+        """Play an on-demand title's trailer: Kodi's film information's "Trailer" (see views.store.title_item)."""
+        from resources.lib.stream import streamsession
+
+        params, client = self._call.params, self._call.client
+        title = {
+            "program_id": params["program"],
+            "description": "%s – %s" % (params.get("title", ""), kodiutil.kodi_string(20410)),
+        }
+        return self._play(lambda: streamsession.start_trailer(client, title))
+
     def _play(self, start):
         """Get ready to play, open the stream with start() (returning (stream, proxy)), hand it to Kodi and keep it."""
         from resources.lib import resolveditem
