@@ -6,7 +6,8 @@ from resources.lib import provider
 
 def test_every_provider_error_kind_has_a_message():
     kinds = {cls.kind for cls in provider.ApiError.__subclasses__()}
-    assert None not in kinds and kinds - set(playmessages.SILENT) <= set(playmessages.ERRORS)
+    told = set(playmessages.ERRORS) | set(playmessages.KODI_WORDED)
+    assert None not in kinds and kinds - set(playmessages.SILENT) <= told
 
 
 def test_an_expired_airing_offers_its_programme_onto_the_favourites(kodi):

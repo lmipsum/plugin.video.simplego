@@ -68,6 +68,13 @@ def test_play_live_takes_the_servers_refusal_for_not_subscribed(tmp_path):
         plays.play_live({"id": "1417", "media_id": "LIVE$530"})
 
 
+def test_a_video_not_for_this_device_is_said_so(tmp_path):
+    # "4K teszt (díjmentes)"'s 4K video on the TV (seen 2026-12-23): HTTP 469, code 3067.
+    plays, _, _ = _playback(tmp_path, roll=lambda body: playback.CODE_DEVICE_UNSUPPORTED)
+    with pytest.raises(provider.errors.DeviceUnsupportedError):
+        plays.play_vod({"video": {"id": "hu001_412442_4K_Jitp_Reach_4K"}})
+
+
 class _Readds(FakeAuth):
     """A login that counts the device's attaching again."""
 
@@ -216,3 +223,31 @@ def test_the_device_profile_is_sent_and_registered_with(tmp_path, monkeypatch):
     monkeypatch.setattr(playback, "DEVICE_PROFILE", dict(profile, wvLevel="L1"))
     plays.play_live(CHANNEL)
     assert http.registrations == ["11", "11"]  # another profile: registered again with it
+
+
+# A synthetic channel's programme: its watch action (see personal.Personal.watch_action).
+TITLE = {"video": {"id": "hu001_9_SVOD_Film_SD", "video_id": "hu001_9_SVOD_Film"}, "runtime_seconds": 6578}
+
+
+def test_an_on_demand_title_is_opened_as_the_web_player_opens_it(tmp_path):
+    # Seen 2026-12-20 in the web player, a FilmKlub title of the synthetic channel: no start time, no
+    # channel, beacons not live.
+    plays, http, _ = _playback(tmp_path)
+    stream = plays.play_vod(TITLE)
+    assert http.rolls == [{"isLive": False, "rightsMode": "VOD_STREAMING", "inhome": "yes"}]
+    assert http.tokens == [None] and "ApplicationToken" not in stream["license_headers"]
+    assert stream["manifest"] == BASE_URI + MANIFEST and "mediaId=hu001_9_SVOD_Film_SD&" in stream["license_url"]
+    plays.beacon(stream["session"], complete=True)
+    assert http.beacons == [{"isLive": False, "complete": True, "inhome": "yes"}] and http.tokens == [None, None]
+
+
+def test_a_channels_session_beacons_as_live_watched_back_too(tmp_path):
+    plays, http, _ = _playback(tmp_path)
+    plays.beacon(plays.play_live(CHANNEL, _over(int(time.time())))["session"])
+    assert http.beacons == [{"isLive": True, "complete": False, "inhome": "yes"}] and http.tokens == ["11", "11"]
+
+
+def test_a_session_kept_before_it_was_noted_whether_live_beacons_as_live(tmp_path):
+    plays, http, _ = _playback(tmp_path)
+    plays.beacon({"channel_id": "11", "media_id": "LIVE$11", "session_id": "s"})
+    assert http.beacons[-1]["isLive"] is True

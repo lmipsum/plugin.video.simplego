@@ -29,13 +29,37 @@ def test_each_list_names_where_it_is_in_the_menu():
         return routes.ROUTES[action].category
 
     assert category("channels") == (30001,)
-    assert category("mychannels") == (30175,)
-    assert category("watchlist") == category("seasons") == (30168,)
-    assert category("continue") == (30188,)
+    # The own lists under "My content", as the web player's "Saját tartalmak".
+    assert category("mine") == (30291,)
+    assert category("mychannels") == (30291, 30175)
+    assert category("watchlist") == category("seasons") == (30291, 30168)
+    assert category("continue") == (30291, 30188)
+    assert category("filmpremier") == category("rail") == category("film_search") == (30282,)
+    assert category("rentals") == (30291, 30283)
     assert category("root") == ()
 
 
 def test_only_the_lists_end_as_a_listing():
     listings = [action for action in routes.ROUTES if routes.is_listing(action)]
-    assert listings == ["root", "channels", "mychannels", "watchlist", "seasons", "continue"]
+    store = ["filmpremier", "rail", "film_search", "rentals", "featured", "episodes"]
+    assert listings == ["root", "mine", "channels", "mychannels", "watchlist", "seasons", "continue"] + store
     assert not routes.is_listing("play") and not routes.is_listing("unknown")
+
+
+def test_a_lists_breadcrumb_starts_with_the_add_on_under_estuary_where_the_skin_would_not_name_it(kodi, monkeypatch):
+    import xbmcplugin
+
+    from resources.lib.views import rows
+
+    set_to = []
+    monkeypatch.setattr(xbmcplugin, "setPluginCategory", lambda handle, category: set_to.append(category), raising=False)
+    rows.set_category(1, [])  # the main menu
+    rows.set_category(1, ["My content", "Favourite programmes"])
+    rows.set_category(1, ["My content", "Continue watching"], typed=True)  # Estuary names the add-on itself
+    monkeypatch.setattr(kodi.xbmc, "getSkinDir", lambda: "skin.arctic.zephyr")
+    rows.set_category(1, ["My content"])
+    name = kodiutil.name()
+    assert set_to == [name, name + " / My content / Favourite programmes", "My content / Continue watching", "My content"]
+    # The lists with a content type say so.
+    typed = ["continue", "rail", "film_search", "rentals", "featured", "episodes"]
+    assert [a for a, r in routes.ROUTES.items() if r.typed] == typed

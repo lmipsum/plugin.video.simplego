@@ -152,8 +152,67 @@ def test_a_position_is_saved_rounded_to_the_millisecond(tmp_path, monkeypatch):
     assert call.body == dict(info, time_seconds=621.473, runtime_seconds=7920)
 
 
+# A synthetic channel's programme's watch action, as the web player had it (2026-12-20).
+WATCH = {
+    "runtime_seconds": 6578,
+    "video": {"id": "hu001_9_SVOD_Film_Jitp_Reach_SD", "video_id": "hu001_9_SVOD_Film"},
+    "program_id": "fake_SVOD_Film_movie",
+    "end": "2027-01-03T22:59:00Z",
+}
+
+
+def test_an_on_demand_titles_watch_action_is_read_from_its_actions(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch, lambda path: {"actions": {"watch": [WATCH]}})
+    assert client.watch_action("fake_SVOD_Film_movie") == WATCH
+    assert calls[-1].path == "/details/program/fake_SVOD_Film_movie/actions/v2"
+
+
+def test_an_on_demand_title_without_a_watch_action_cannot_be_played(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, lambda path: {"actions": {"watch": []}})
+    assert client.watch_action("fake_SVOD_Film_movie") is None
+
+
+# Its trailer, as the web player had a Filmpremier film's (2026-12-23).
+TRAILER = {
+    "runtime_seconds": 145,
+    "video": {"id": "hu001_1076_36118_trailer_HU_Jitp_Reach_SD"},
+    "program_id": "fake_36118_1076_movie",
+}
+
+
+def test_an_on_demand_titles_trailer_is_read_from_its_actions_rented_or_not(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, lambda path: {"actions": {"watch": [], "trailer": [TRAILER]}})
+    assert client.trailer_action("fake_36118") == TRAILER
+    assert client.personal.title_videos("fake_36118") == {"watch": None, "trailer": TRAILER}
+
+
+def test_a_trailer_without_a_video_is_none(tmp_path, monkeypatch):
+    client, _ = _client(tmp_path, monkeypatch, lambda path: {"actions": {"trailer": [{}]}})
+    assert client.trailer_action("fake_36118_1076_movie") is None
+
+
+def test_an_on_demand_titles_position_is_saved_as_the_web_player_saves_it(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch, lambda path: {})
+    client.set_vod_bookmark(WATCH, 6600.25)  # the player's time at the end
+    call = calls[-1]
+    assert (call.path, call.flow, call.step, call.method) == ("/details/bookmarks/VOD/v3", "PLAYER", "SET_BOOKMARK", "PUT")
+    assert call.body == {
+        "time_seconds": 6578,
+        "id": "hu001_9_SVOD_Film",
+        "runtime_seconds": 6578,
+        "program_id": "fake_SVOD_Film_movie",
+        "media_id": "hu001_9_SVOD_Film_Jitp_Reach_SD",
+    }
+
+
+def test_a_position_past_the_end_is_saved_as_the_end(tmp_path, monkeypatch):
+    client, calls = _client(tmp_path, monkeypatch, lambda path: {})
+    client.personal.set_bookmark({"id": "1095_A_B"}, 13320.4, 13320.0)  # the player's time at the end
+    assert calls[-1].body == {"id": "1095_A_B", "time_seconds": 13320, "runtime_seconds": 13320}
+
+
 def test_a_programme_started_from_the_shown_list_asks_no_positions_again(tmp_path, monkeypatch):
-    shown = [{"id": "a", "bookmark_type": "Catchup"}, {"id": "v", "bookmark_type": "Vod"}]
+    shown = [{"id": "a", "bookmark_type": "Catchup"}, {"id": "v", "bookmark_type": "Video"}]
     client, calls = _client(tmp_path, monkeypatch, lambda path: {"bookmarks": shown})
     client.personal.bookmarks(details=True)  # the "Continue watching" list
     assert [b["id"] for b in client.personal.bookmarks()] == ["a"] and [c.step for c in calls] == ["BOOKMARK_ALL"]

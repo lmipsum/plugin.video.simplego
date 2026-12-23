@@ -33,9 +33,13 @@ def test_the_lists_default_order_and_a_deactivated_channel_without_its_programme
         def subscribed_ids(self):
             return subscribed
 
+        def synthetic_channels(self):
+            return [{"id": "SYNTHETIC_12", "station_id": "SYNTHETIC_12", "synthetic": True}]
+
         def now_and_next(self, blocks):
             self.guided += 1
-            return {c["station_id"]: ({"description": "on %d" % c["id"]}, None) for c in channels}
+            guide = {c["station_id"]: ({"description": "on %d" % c["id"]}, None) for c in channels}
+            return dict(guide, SYNTHETIC_12=({"description": "Film"}, None))
 
     monkeypatch.setattr(channellist.parental, "hides_adult", lambda client, fetch=True: False)
     client = Client()
@@ -43,8 +47,10 @@ def test_the_lists_default_order_and_a_deactivated_channel_without_its_programme
     assert [c["id"] for c in view["channels"]] == [3, 1, 2, 5, 4, 6, 7] and view["deactivated"] == ["4"]
     # No programme for a deactivated channel, nor for one outside the subscription.
     assert "s4" not in view["now"] and "s6" not in view["now"] and "s1" in view["now"]
+    # A synthetic channel apart, with its programme (listed last, see views.channels).
+    assert [c["id"] for c in view["synthetic"]] == ["SYNTHETIC_12"] and view["now"]["SYNTHETIC_12"] == {"description": "Film"}
     managed = channellist.view(client, channellist.MANAGE)
-    assert client.guided == 1 and managed["now"] == {}  # My channels reads no guide
+    assert client.guided == 1 and managed["now"] == {} and managed["synthetic"] == []  # My channels reads no guide
 
 
 def test_a_channel_is_deactivated_by_its_id_as_number_or_text():
@@ -62,6 +68,9 @@ def test_after_a_refused_login_the_public_channels_are_listed_as_a_guest(kodi):
 
         def channel_list(self, scope="all", kind="all", fetch=True):
             return [{"id": 1, "station_id": "s1", "name": "C1"}]
+
+        def synthetic_channels(self):
+            return []
 
         def now_and_next(self, blocks):
             return {}

@@ -48,9 +48,6 @@ class Session:
     def tick(self, player, now=None, own=True):
         self.ticks.append(own)
 
-    def seek_to_start(self, player):
-        pass
-
 
 @pytest.fixture
 def service(kodi, monkeypatch):
@@ -284,6 +281,9 @@ class ListClient:
 
     def subscribed_ids(self):
         return {"11"}
+
+    def synthetic_channels(self):
+        return []
 
     def now_and_next(self, cache_dir):
         return {"1001": ({"description": "Híradó"}, {"description": "Sport"}), "9999": ({"description": "not listed"}, None)}

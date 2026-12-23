@@ -22,7 +22,10 @@ def resolve(call, params):
     """
     from resources.lib.service import quickplay
 
-    if not quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
+    if params.get("action") == "vod":  # an on-demand title: the plugin plays it (see PlayViews.do_vod)
+        call.redirect(params)
+        PlayViews(call).do_vod()
+    elif not quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
         call.redirect(params)
         PlayViews(call).do_play()
 
@@ -38,6 +41,55 @@ class PlayViews:
 
     def do_play(self):
         """Play a channel (live, from a programme's beginning, or back) when the service cannot (see quickplay)."""
+        from resources.lib.stream import streamsession
+
+        client, params = self._call.client, self._call.params
+
+        def start():
+            try:
+                return streamsession.start_stream(client, self._channel(), guidedata.from_param(params.get("programme")))
+            except provider.errors.CatchupExpiredError as e:
+                from resources.lib.data import watchoffer
+
+                e.offer = watchoffer.offer_for_play(client, params["id"], params.get("programme"))  # see plugin.tell
+                raise
+
+        return self._play(start)
+
+    def do_vod(self):
+        """Play an on-demand title (see streamsession.start_vod): a synthetic channel's programme from its beginning, or a title.
+
+        Its channel in Kodi's TV plays the one on now; "Play programme" in the guide the one picked (see
+        tv.iptvfiles). A title ("program", from Continue watching) starts as its tail says ("then").
+        """
+        from resources.lib.stream import streamsession
+
+        params, client = self._call.params, self._call.client
+        if params.get("program"):
+            title = {
+                "program_id": params["program"],
+                "description": params.get("title", ""),
+                "then": guidedata.resume_flags(params.get("then")),
+            }
+            return self._play(lambda: streamsession.start_vod(client, title))
+        station = params["station"]
+        return self._play(
+            lambda: streamsession.start_vod(client, streamsession.scheduled_title(client, station, params.get("start")), station)
+        )
+
+    def do_trailer(self):
+        """Play an on-demand title's trailer: Kodi's film information's "Trailer" (see views.store.title_item)."""
+        from resources.lib.stream import streamsession
+
+        params, client = self._call.params, self._call.client
+        title = {
+            "program_id": params["program"],
+            "description": "%s – %s" % (params.get("title", ""), kodiutil.kodi_string(20410)),
+        }
+        return self._play(lambda: streamsession.start_trailer(client, title))
+
+    def _play(self, start):
+        """Get ready to play, open the stream with start() (returning (stream, proxy)), hand it to Kodi and keep it."""
         from resources.lib import resolveditem
         from resources.lib.stream import playitem
         from resources.lib.stream import streamsession
@@ -63,13 +115,7 @@ class PlayViews:
                 return call.end(False)
             client.login_with_refresh_token(token)
             loginstate.login_changed(client)
-        try:
-            stream, proxy = streamsession.start_stream(client, self._channel(), guidedata.from_param(params.get("programme")))
-        except provider.errors.CatchupExpiredError as e:
-            from resources.lib.data import watchoffer
-
-            e.offer = watchoffer.offer_for_play(client, params["id"], params.get("programme"))  # see plugin.tell
-            raise
+        stream, proxy = start()
         session = streamsession.Session(client, stream, proxy)
         rolled = time.time()
         li = resolveditem.list_item(playitem.spec(stream, proxy.manifest, proxy.url, kodiutil.kodi_major()))
@@ -123,7 +169,6 @@ def _keep_alive(session):
                 break
         if playing_file:
             session.start()
-            session.seek_to_start(player)  # where it was left off (see playservice.PlayService.on_started)
             while not monitor.waitForAbort(1):
                 try:
                     if not player.isPlaying() or player.getPlayingFile() != playing_file:

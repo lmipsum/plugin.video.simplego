@@ -37,8 +37,9 @@ class FakeAuth:
         self.calls.append((path, method, params, body))
         return self._answer(path, params or {})
 
-    def call_as_account(self, path, flow, step=None, params=None):
-        return self.call(path, flow, step, params)
+    def send_as_account(self, path, flow, step=None, params=None):
+        """Answer as the provider's guide does: good for 15 minutes (measured 2026-12-14)."""
+        return Answer(data=self.call(path, flow, step, params), headers={"Cache-Control": "public, max-age=900"})
 
     def valid_access_token(self, ahead=None):
         self.tokens.append(ahead)
@@ -63,8 +64,8 @@ class FakeApi:
 
     :param state: the state the startup page's time goes into
     :param http: the HTTP session (see AmpHttp, StsHttp)
-    :param answers: the API responses send() gives, in turn
-    :param guest: guest(path, params) gives a guest call's JSON
+    :param answers: the API responses send() gives to requests with the login, in turn
+    :param guest: guest(path, params) gives a guest request's JSON
     """
 
     def __init__(self, state=None, http=None, answers=(), guest=None):
@@ -81,6 +82,8 @@ class FakeApi:
             self._state["config_at"] = time.time()
 
     def send(self, path, flow, step=None, params=None, method="GET", body=None, token=None, account=None):
+        if token is None:  # a guest request
+            return Answer(data=self.call(path, flow, step, params, method, body))
         self.sent.append((path, params))
         return self._answers.pop(0)
 
@@ -97,15 +100,21 @@ class AmpHttp:
     def __init__(self, roll=None):
         self.rolls = []  # the roll bodies asked for
         self.registrations = []  # the channel each registration was made for
+        self.tokens = []  # each roll's and beacon's ApplicationToken (None: none sent)
+        self.beacons = []  # the beacon bodies sent
         self._roll = roll or (lambda body: {})
 
     def post(self, url, params=None, data=None, headers=None, timeout=None):
         if "get-widevine-license" in url:
             return Answer(500)
         if url.endswith("/v1/client/registrations"):
-            self.registrations.append(headers["ApplicationToken"])
+            self.registrations.append(headers.get("ApplicationToken"))
             return Answer(data={"result": "success", "response": {}})
         body = json.loads(data)
+        self.tokens.append(headers.get("ApplicationToken"))
+        if url.endswith("/v1/client/beacons"):
+            self.beacons.append(body["beacon"])
+            return Answer(data={"result": "success", "response": {}})
         self.rolls.append(body["roll"])
         answer = self._roll(body)
         if isinstance(answer, int):  # a gateway error code

@@ -73,10 +73,8 @@ def from_param(param):
     out = {"start": parts[0], "end": end, "flags": set(filter(None, parts[2].split(".")))}
     if len(parts) >= 4 and parts[3] != "?":
         out["age"] = int(parts[3]) if parts[3].isdigit() else None
-    if len(parts) == 5 and parts[4] in (RESUME, FROM_START):
-        out["resume"] = parts[4] == RESUME
-    elif len(parts) == 5 and parts[4] == CONTINUE:
-        out["continue"] = True
+    if len(parts) == 5:
+        out.update(resume_flags(parts[4]))
     return out
 
 
@@ -113,16 +111,32 @@ def _with_tail(param, tail):
 def kodi_resume(param, argv):
     """Return the programme param with Kodi's answer in place of KODI_RESUME (others unchanged)."""
     head, sep, tail = (param or "").rpartition(SEPARATOR)
-    if not sep or tail != KODI_RESUME:
+    if not sep:
         return param
-    answer = argv[3] if len(argv) > 3 else ""
-    return head + sep + (RESUME if answer == "resume:true" else FROM_START)
+    return head + sep + kodi_answer(tail, argv)
+
+
+def kodi_answer(then, argv):
+    """Return what to do (RESUME, FROM_START, CONTINUE) with Kodi's answer in place of KODI_RESUME (see param)."""
+    if then != KODI_RESUME:
+        return then
+    return RESUME if len(argv) > 3 and argv[3] == "resume:true" else FROM_START
+
+
+def resume_flags(then):
+    """Return what a play's tail (RESUME, FROM_START, CONTINUE) sets on its programme: "resume" or "continue"."""
+    if then in (RESUME, FROM_START):
+        return {"resume": then == RESUME}
+    return {"continue": True} if then == CONTINUE else {}
 
 
 # A programme's 16:9 picture by its id, for guide data without an image.
 PROGRAM_IMAGE = "https://ottapp-akamai-client-a.proda.dtp.tv3cloud.com/images/images/program/%s/16x9/keyartmedium.jpg"
-# A programme's or series' artwork by kind ("program"/"series"), id and shape: the 2:3 poster or a 16:9 picture.
-ARTWORK = "https://ottapp-akamai-client-a.proda.dtp.tv3cloud.com/images/images/%s/%s/%s/keyartxlarge.jpg"
+# A programme's or series' artwork by kind ("program"/"series"), id, shape (the 2:3 poster or a 16:9 picture) and name.
+ARTWORK = "https://ottapp-akamai-client-a.proda.dtp.tv3cloud.com/images/images/%s/%s/%s/%s.jpg"
+# The artwork's name; a series' poster has another (its "keyartxlarge" is missing: 22 series of 22, seen 2026-12-23).
+KEYART = "keyartxlarge"
+SERIES_POSTER = "posterxlarge"
 # Guide flags shown as tags: flag -> string id.
 ACCESS_TAGS = {"has_audio_description": 30214, "has_sign_language": 30215}
 
@@ -260,18 +274,28 @@ def image(p):
     """Return a guide programme's picture URL; None without one."""
     image = p.get("image") or p.get("poster_image_url")
     if not image and p.get("program_id"):
-        image = PROGRAM_IMAGE % p["program_id"].lower()
+        image = PROGRAM_IMAGE % artwork_id(p["program_id"])
     return image or None
 
 
 def poster(kind, item_id):
     """Return the 2:3 poster of a programme or series (see ARTWORK); None without an id."""
-    return ARTWORK % (kind, item_id.lower(), "2x3") if item_id else None
+    name = SERIES_POSTER if kind == "series" else KEYART
+    return ARTWORK % (kind, artwork_id(item_id), "2x3", name) if item_id else None
 
 
 def fanart(p):
     """Return a programme's background picture: the sharper one by its id, else its guide picture."""
-    return ARTWORK % ("program", p["program_id"].lower(), "16x9") if p.get("program_id") else image(p)
+    return ARTWORK % ("program", artwork_id(p["program_id"]), "16x9", KEYART) if p.get("program_id") else image(p)
+
+
+def artwork_id(item_id):
+    """Return an id as the artwork's address has it: lower case, its underscores dashes.
+
+    An on-demand title's id has underscores ("fake_1130115_1030_movie"), its artwork's address
+    dashes ("fake-1130115-1030-movie"; the underscored one is not found, seen 2026-12-23).
+    """
+    return item_id.lower().replace("_", "-")
 
 
 def duration(start, end):

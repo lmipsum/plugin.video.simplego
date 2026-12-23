@@ -1,6 +1,5 @@
 """Kodi plumbing every part of the add-on shares: settings, strings, logging, platform checks."""
 
-import json
 import os
 
 import xbmc
@@ -116,6 +115,8 @@ def open_settings():
 
 def json_rpc(method, **params):
     """Make a JSON-RPC call and return its result; None if Kodi answered with an error."""
+    import json  # only here: the service's file server starts before it (see tv.fileserver)
+
     reply = xbmc.executeJSONRPC(json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}))
     try:
         return json.loads(reply).get("result")

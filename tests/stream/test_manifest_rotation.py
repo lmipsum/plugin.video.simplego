@@ -27,6 +27,7 @@ from dashfakes import initializations
 from dashfakes import reps
 from dashfakes import uuid
 
+from resources.lib.net import transport
 from resources.lib.stream import dash
 from resources.lib.stream import manifest
 
@@ -101,6 +102,9 @@ def test_a_catch_up_takes_the_keys_it_starts_with():
     files[BASE + "v/100"] = fragment("video-a", PAIR_A)
     files[BASE + "h/1000"] = fragment("audio-a", PAIR_A)
     files[BASE + "m/1000"] = fragment("audio-b", PAIR_B_FRAGMENT)
+    # The end, read to check the CDN has it.
+    files[BASE + "v/150"] = fragment("video-b", PAIR_B_FRAGMENT)
+    files[BASE + "h/1015"] = files[BASE + "m/1015"] = fragment("audio-b", PAIR_B_FRAGMENT)
     static = MPD.replace("<MPD ", '<MPD type="static" ', 1)
     root, out = reps(make_rewriter(CdnHttp(files)).rewrite(static, MPD_URL).mpd)
     assert out["v"] == uuid("video-a") and out["hun"] == uuid("audio-a")
@@ -172,8 +176,56 @@ def test_known_key_changes_need_no_search():
     http = SplitHttp()
     again = make_rewriter(http, change_hint=first.found_changes)
     assert again.rewrite(SPLIT_MPD, MPD_URL).mpd == expected
-    # Only the start fragments and each track's first fragment of the new key.
-    assert len(_fragments(http)) == 4
+    # Only each track's last fragment (does the CDN have it), start fragment and first fragment of the new key.
+    assert len(_fragments(http)) == 6
+
+
+class ClosingGapHttp(SplitHttp):
+    """SPLIT_MPD's CDN, lacking these fragments (HTTP 404) or failing on them."""
+
+    def __init__(self, missing=(), failing=()):
+        super().__init__()
+        self.missing, self.failing = missing, failing
+
+    def get(self, url, headers=None, timeout=None):
+        if url in self.failing:
+            raise transport.Error("timed out")
+        response = super().get(url, headers, timeout)
+        if url in self.missing:
+            response.status_code = 404
+        return response
+
+
+def _timeline(mpd, track):
+    """Return a track's (start, duration) segments in a manifest."""
+    aset = next(a for a in dash.adaptation_sets(mpd) if 'media="%s/' % track in a)
+    return dash.parse_timeline(dash.SEGMENT_TEMPLATE.search(aset).group(0), default_scale=1)[1]
+
+
+def test_closing_fragments_the_cdn_lacks_are_left_out_of_a_watched_back_programme():
+    """The provider lists fragments to the end of the window, the recording may end before (seen 2026-12-14)."""
+    http = ClosingGapHttp(missing={BASE + "v/490", BASE + "v/480", BASE + "h/488"})
+    rewriter = make_rewriter(http)
+    out = rewriter.rewrite(SPLIT_MPD, MPD_URL).mpd
+    assert _timeline(out, "v")[-1] == (470, 10) and len(_timeline(out, "v")) == 38
+    assert _timeline(out, "h")[-1] == (478, 10) and len(_timeline(out, "h")) == 39
+    assert rewriter.change_times == (SPLIT_AT,)  # the key search ends at the last fragment there is
+    asked = len(http.fetched)
+    rewriter.rewrite(SPLIT_MPD, MPD_URL)
+    assert len(http.fetched) == asked  # checked once
+
+
+def test_a_closing_fragment_that_cannot_be_read_leaves_the_timeline_as_it_is():
+    http = ClosingGapHttp(failing={BASE + "v/490"})
+    out = make_rewriter(http).rewrite(SPLIT_MPD, MPD_URL).mpd
+    assert len(_timeline(out, "v")) == 40
+
+
+def test_a_live_manifest_keeps_its_newest_fragments():
+    """The newest may still be in the making: a live timeline is not cut."""
+    http = ClosingGapHttp(missing={BASE + "v/150"})
+    out = make_rewriter(http).rewrite(LIVE, MPD_URL).mpd
+    assert len(_timeline(out, "v")) == 6
 
 
 def test_a_live_key_change_is_noticed_at_the_refresh_that_brings_it():

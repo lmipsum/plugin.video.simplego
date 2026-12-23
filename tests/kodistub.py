@@ -64,6 +64,7 @@ xbmc = types.ModuleType("xbmc")
 xbmc.LOGDEBUG, xbmc.LOGINFO, xbmc.LOGWARNING, xbmc.LOGERROR = 0, 1, 2, 3
 xbmc.ISO_639_1, xbmc.ISO_639_2 = 0, 1
 xbmc.log = lambda msg, level=1: LOG.append((msg, level))
+xbmc.getSkinDir = lambda: "skin.estuary"
 xbmc.getCondVisibility = lambda condition: CONDITIONS.get(condition, False)
 xbmc.getGlobalIdleTime = lambda: 0  # a key was just pressed
 xbmc.getInfoLabel = lambda label: {"System.BuildVersion": "21.2 (21.2.0)"}.get(label, "")
@@ -76,6 +77,10 @@ xbmc.getLocalizedString = lambda string_id: {
     14077: "Remove from favourites",
     10005: "Not available",
     20343: "TV shows",
+    137: "Search",
+    16026: "Playback failed",
+    16027: "One or more items failed to play. Check the log for more information about this message.",
+    19035: "{0:s} can't be played. Check the log for more information about this message.",
 }.get(string_id, "")  # Kodi's own strings
 xbmc.convertLanguage = lambda value, form=None: value
 xbmc.VideoStreamDetail = lambda **details: details  # what a row's stream is said to be
@@ -173,6 +178,9 @@ class Dialog:
         LOG.append((message, "ok"))
         return True
 
+    def textviewer(self, heading, text, usemono=False):
+        LOG.append((text, "textviewer"))
+
     def notification(self, heading, message, icon=None, time=5000, sound=True):
         LOG.append((message, "notification"))
 
@@ -198,6 +206,12 @@ class _Item:
         self.properties = {}
         self.label = args[0] if args else kwargs.get("label", "")
         self.label2 = ""
+
+    def setLabel(self, label):
+        self.label = label
+
+    def getLabel(self):
+        return self.label
 
     def setLabel2(self, label):
         self.label2 = label
