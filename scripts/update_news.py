@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Put this version's changes into addon.xml's <news>: the feat: and fix: commits since the last version tag.
 
+A breaking change's note (its commit's "BREAKING CHANGE:" footer) follows its line: what it asks of users.
+
 Run on the release pull request, which raises the version (.github/workflows/news.yml); the release takes
 the news from addon.xml as it is (.github/workflows/release.yml).
 `update_news.py notes` prints this version's block from addon.xml, for the release notes; none: exit 1.
@@ -22,6 +24,10 @@ LIMIT = 1500
 # A Conventional Commits subject that users would care about: "feat: ..." or "fix(scope): ...".
 USER_FACING = re.compile(r"^(?:feat|fix)(?:\([^)]*\))?!?:\s*(.+?)(?:\s+\(#\d+\))?$")
 NEWS = re.compile(r"\n?[ \t]*<news>(.*?)</news>", re.S)
+# A breaking change's note in a commit's body, as Conventional Commits write it.
+BREAKING = re.compile(r"^BREAKING[ -]CHANGE:\s*(.+?)\.?\s*$", re.M)
+# git log's separators of a commit's subject and body, and of the commits.
+FIELD, RECORD = "\x1f", "\x1e"
 
 
 def git(*args):
@@ -38,13 +44,27 @@ def last_tag():
     return tags[0] if tags else None
 
 
-def changes(subjects):
-    """Return the user-facing lines of commit subjects, oldest first.
+def changes(commits):
+    """Return the user-facing lines of commits, (subject, body) pairs, oldest first.
 
-    Their prefixes are dropped, and the pull request's number a squash merge puts at the end ("(#58)").
+    Their prefixes are dropped, and the pull request's number a squash merge puts at the end ("(#58)");
+    a breaking change's notes follow its line.
     """
-    found = [USER_FACING.match(s.strip()) for s in subjects]
-    return [m.group(1)[:1].upper() + m.group(1)[1:] for m in found if m]
+    lines = []
+    for subject, body in commits:
+        found = USER_FACING.match(subject.strip())
+        if found:
+            lines += [_capitalized(text) for text in [found.group(1)] + BREAKING.findall(body)]
+    return lines
+
+
+def commits(log):
+    """Return git log's commits, written with FIELD and RECORD (see main), as (subject, body) pairs."""
+    return [tuple((record.strip("\n") + FIELD).split(FIELD)[:2]) for record in log.split(RECORD) if record.strip()]
+
+
+def _capitalized(text):
+    return text[:1].upper() + text[1:]
 
 
 def block(version, date, lines):
@@ -89,11 +109,11 @@ def main(argv=()):
         print(found)
         return 0
     since = last_tag()
-    log = git("log", "--no-merges", "--reverse", "--format=%s", *(["%s..HEAD" % since] if since else []))
+    log = git("log", "--no-merges", "--reverse", "--format=%s%x1f%b%x1e", *(["%s..HEAD" % since] if since else []))
     if log.returncode:
         sys.stderr.write(log.stderr)
         return 1
-    new = block(version, datetime.date.today().isoformat(), changes(log.stdout.splitlines()))
+    new = block(version, datetime.date.today().isoformat(), changes(commits(log.stdout)))
     old = NEWS.search(xml)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(with_news(xml, merged(new, unescape(old.group(1)) if old else "")))

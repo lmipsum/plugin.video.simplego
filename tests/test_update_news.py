@@ -18,13 +18,29 @@ def test_only_features_and_fixes_make_the_news_without_their_prefixes():
         "fix(play): audio sync",
         "docs: x",
     ]
-    assert news.changes(subjects) == ["Remove expired rows from Continue watching", "Audio sync"]
+    assert news.changes([(s, "") for s in subjects]) == ["Remove expired rows from Continue watching", "Audio sync"]
     assert news.block("1.0.1", "2026-11-02", []) == "v1.0.1 (2026-11-02)\n- Maintenance update."
 
 
 def test_a_squash_merges_pull_request_number_stays_out_of_the_news():
     subjects = ["fix: the title on waking (#58)", "feat: keep (#2) in the text"]
-    assert news.changes(subjects) == ["The title on waking", "Keep (#2) in the text"]
+    assert news.changes([(s, "") for s in subjects]) == ["The title on waking", "Keep (#2) in the text"]
+
+
+def test_a_breaking_changes_note_follows_its_line():
+    # As #113's squash merge has it in its body.
+    body = "BREAKING CHANGE: IPTV Simple's source must point to the address the settings show.\n\nCloses #111\nCloses #112"
+    subject = "feat!: the Kodi TV menu is set up in IPTV Simple, and the guide refreshes faster (#113)"
+    assert news.changes([(subject, body), ("fix: x", "Closes #1")]) == [
+        "The Kodi TV menu is set up in IPTV Simple, and the guide refreshes faster",
+        "IPTV Simple's source must point to the address the settings show",
+        "X",
+    ]
+
+
+def test_git_logs_commits_are_read_with_their_bodies():
+    log = "feat: a\x1fline one\nBREAKING CHANGE: b\n\x1e\nfix: c\x1f\x1e\n"
+    assert news.commits(log) == [("feat: a", "line one\nBREAKING CHANGE: b"), ("fix: c", "")]
 
 
 def test_a_new_version_comes_first_and_old_ones_only_as_far_as_kodi_allows():
