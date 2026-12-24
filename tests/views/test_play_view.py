@@ -140,6 +140,22 @@ def test_logged_out_it_logs_in_by_phone_first(play, monkeypatch):
     assert ("login", "token") in p.client.calls and len(p.started_streams) == 1
 
 
+def test_after_the_login_the_service_plays_it_if_it_can(play, monkeypatch):
+    # A stream played here closes with the plugin's call: Kodi coming back to it would find its address gone.
+    from resources.lib.login import loginstate
+    from resources.lib.service import quickplay
+
+    asked = []
+    monkeypatch.setattr(quickplay, "run", lambda argv, started: asked.append(argv[2]) or True)
+    monkeypatch.setattr(phonelogin, "wait_for_token", lambda client: "token")
+    monkeypatch.setattr(loginstate, "login_changed", lambda client: None)
+    p = play("?action=play&id=C1&media=M1")
+    p.client.logged_in = False
+    p.do_play()
+    assert ("login", "token") in p.client.calls and p.started_streams == []
+    assert len(asked) == 1 and "action=play" in asked[0] and "media=M1" in asked[0]
+
+
 def test_the_session_is_kept_while_our_stream_plays_then_closed(play, monkeypatch):
     import xbmc
 

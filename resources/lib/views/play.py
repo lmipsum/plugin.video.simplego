@@ -68,6 +68,7 @@ class PlayViews:
     def _play(self, start):
         """Get ready to play, open the stream with start() (returning (stream, proxy)), hand it to Kodi and keep it."""
         from resources.lib import resolveditem
+        from resources.lib.service import quickplay
         from resources.lib.stream import playitem
         from resources.lib.stream import streamsession
 
@@ -92,13 +93,15 @@ class PlayViews:
                 return call.end(False)
             client.login_with_refresh_token(token)
             loginstate.login_changed(client)
+            # Now through the service, which reads the new login (see service.playservice.PlayService._keep):
+            # a stream played here closes with this call, and Kodi coming back to it would find its address gone.
+            if quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
+                return None
         stream, proxy = start()
         session = streamsession.Session(client, stream, proxy)
         rolled = time.time()
         li = resolveditem.list_item(playitem.spec(stream, proxy.manifest, proxy.url, kodiutil.kodi_major()))
         xbmcplugin.setResolvedUrl(call.handle, True, li)
-        from resources.lib.service import quickplay
-
         kodiutil.home().setProperty(quickplay.PLAYING, quickplay.playing_mark(params))
         _log(
             "play: start-up %.2fs, stream session %.2fs, resolved after %.2fs in total"
