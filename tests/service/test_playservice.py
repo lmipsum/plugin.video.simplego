@@ -15,9 +15,13 @@ class Proxy:
         self.base = "http://127.0.0.1:%d" % port
         self.manifest = self.base + "/manifest"
         self.stopped = False
+        self.relays_anew = 0
 
     def serves(self, url):
         return url.startswith(self.base + "/")
+
+    def relay_anew(self):
+        self.relays_anew += 1
 
     def stop(self):
         self.stopped = True
@@ -90,6 +94,21 @@ def test_the_last_stopped_stream_sleeps_until_played_again_or_another_plays(serv
     assert second.proxy.stopped
 
 
+def test_a_stream_played_through_the_sleeping_proxy_leaves_it_asleep_when_it_stops(service, monkeypatch):
+    # Kodi comes back by the first address every time: the stream reopened behind it is closed whole.
+    first, reopened = Session(1), Session(2)
+    service._sessions = [first]
+    service.on_stopped()
+    assert _wait(lambda: first.closed == "asleep")
+    reopened.started = False
+    service._sessions = [reopened]
+    monkeypatch.setattr(service, "_playing_file", lambda: "http://127.0.0.1:1/manifest")
+    service.on_started()
+    service.on_stopped()
+    assert reopened.closed == "all"
+    assert service._sleeping is first.proxy and not first.proxy.stopped and first.proxy.relays_anew == 1
+
+
 LIST_REDRAWN = ("Container.Refresh", "builtin")
 
 
@@ -108,6 +127,7 @@ def test_a_stop_beside_the_channel_list_drops_the_mark_and_redraws_the_list(serv
     from resources.lib.service import quickplay
 
     kodi.CONDITIONS[playservice.LIST_ON_SCREEN] = True
+    kodi.CONDITIONS["Player.HasVideo"] = True
     kodi.PROPERTIES[quickplay.PLAYING] = "c10"
     service._sessions = [Session(10)]
     service.tick()  # as seen while it played: not on the full screen
@@ -122,6 +142,7 @@ def test_a_stop_on_the_full_screen_leaves_the_list_to_kodi(service, kodi):
     # Kodi loads the list itself on the way back: a second listing alongside would be one too many.
     kodi.CONDITIONS[playservice.LIST_ON_SCREEN] = True
     kodi.CONDITIONS["VideoPlayer.IsFullscreen"] = True
+    kodi.CONDITIONS["Player.HasVideo"] = True
     kodi.PROPERTIES[quickplay.PLAYING] = "c10"
     service._sessions = [Session(10)]
     service.tick()
@@ -289,6 +310,23 @@ class ListClient:
         return {"1001": ({"description": "Híradó"}, {"description": "Sport"}), "9999": ({"description": "not listed"}, None)}
 
 
+def test_the_screen_seen_after_the_player_stopped_does_not_count(service, kodi):
+    from resources.lib.service import quickplay
+
+    # Kodi leaves the full screen before our stop handler runs: a tick in between sees the list.
+    kodi.CONDITIONS[playservice.LIST_ON_SCREEN] = True
+    kodi.CONDITIONS["VideoPlayer.IsFullscreen"] = True
+    kodi.CONDITIONS["Player.HasVideo"] = True
+    kodi.PROPERTIES[quickplay.PLAYING] = "c10"
+    service._sessions = [Session(10)]
+    service.tick()
+    kodi.CONDITIONS["VideoPlayer.IsFullscreen"] = False
+    kodi.CONDITIONS["Player.HasVideo"] = False
+    service.tick()
+    service.on_stopped()
+    assert LIST_REDRAWN not in kodi.LOG
+
+
 def test_a_channel_list_comes_from_the_service_over_localhost(service, monkeypatch):
     from resources.lib import parental
     from resources.lib.service import quickplay
@@ -330,6 +368,32 @@ def test_a_live_channel_is_opened_again_before_its_window_ends(service, monkeypa
     assert asked == [("c9", "LIVE$9", None)]  # live, from its edge, whatever it began as
 
 
+def test_a_stream_opened_without_a_login_reads_the_client_again(service, monkeypatch):
+    # The plugin's login is in the file only when its play arrives (see views.play.PlayViews._play).
+    from resources.lib import clientfactory
+
+    logged = [False, True]
+    clients = []
+
+    def make():
+        clients.append(types.SimpleNamespace(is_logged_in=lambda: logged[len(clients) - 1]))
+        return clients[-1]
+
+    shared = []
+    service.clients.append(lambda: shared[0] if shared else shared.append(make()) or shared[0])
+    monkeypatch.setattr(clientfactory, "forget_shared_client", lambda: shared.clear())
+    used = []
+
+    def start(client, steps):
+        used.append(client)
+        return Session(1).stream, Proxy(1)
+
+    monkeypatch.setattr(Proxy, "prefetch", lambda self: None, raising=False)
+    monkeypatch.setattr(playservice.streamsession, "Session", lambda client, stream, proxy, **kw: Session(1))
+    service._keep(start, reopen=None)
+    assert len(clients) == 2 and used == [clients[1]]
+
+
 def test_an_on_demand_title_opens_again_where_kodi_plays_it_on(service, monkeypatch):
     # Back from another HDMI input Kodi plays its stopped item by its old address (see PlayService._sleep).
     opened = []
@@ -351,7 +415,7 @@ def test_an_on_demand_title_opens_again_where_kodi_plays_it_on(service, monkeypa
     monkeypatch.setattr(Proxy, "prefetch", lambda self: None, raising=False)
     monkeypatch.setattr(Proxy, "url", "", raising=False)
     monkeypatch.setattr(playservice.playitem, "spec", lambda stream, manifest, url, major: {"path": manifest})
-    service.clients.append(lambda: None)
+    service.clients.append(lambda: types.SimpleNamespace(is_logged_in=lambda: True))
     params = {"program": "fake_F", "title": "Film", "then": "start"}
     assert service.play_title(params) == {"path": "http://127.0.0.1:1/manifest"}
     session = service._sessions[-1]
