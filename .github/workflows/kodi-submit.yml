@@ -34,6 +34,7 @@ jobs:
       # "[<id>@nexus] <version>"); the Kodi repository's check reads the title as the push lands and
       # wants "[<id>] <version>". An open one gets this version's title and description (see
       # scripts/kodi_pr_body.py) before the push, so the check sees them; a new one its title right after.
+      # Through the REST API: gh pr list/edit ask GraphQL for fields the token's scopes do not cover (read:org).
       - name: Bring the open pull request up to date
         id: title
         env:
@@ -43,14 +44,13 @@ jobs:
           VERSION=$(sed -n 's/^<addon id="plugin.video.simplego" name="[^"]*" version="\([^"]*\)".*/\1/p' addon.xml)
           test -n "$VERSION"
           echo "title=[plugin.video.simplego] $VERSION" >> "$GITHUB_OUTPUT"
-          PR=$(gh pr list --repo xbmc/repo-plugins --base nexus --head "plugin.video.simplego@nexus" \
-            --author "$OWNER" --state open --json number --jq '.[0].number // empty')
+          PULLS=repos/xbmc/repo-plugins/pulls
+          PR=$(gh api "$PULLS?state=open&base=nexus&head=$OWNER:plugin.video.simplego@nexus" --jq '.[0].number // empty')
           if [ -n "$PR" ]; then
-            gh pr edit "$PR" --repo xbmc/repo-plugins --title "[plugin.video.simplego] $VERSION"
+            gh api -X PATCH "$PULLS/$PR" -f title="[plugin.video.simplego] $VERSION" --silent
             # A description not as the template has it stays as it is: the submission goes on, with a warning.
-            if gh pr view "$PR" --repo xbmc/repo-plugins --json body --jq .body \
-              | python3 scripts/kodi_pr_body.py > "$RUNNER_TEMP/body.md"; then
-              gh pr edit "$PR" --repo xbmc/repo-plugins --body-file "$RUNNER_TEMP/body.md"
+            if gh api "$PULLS/$PR" --jq .body | python3 scripts/kodi_pr_body.py > "$RUNNER_TEMP/body.md"; then
+              gh api -X PATCH "$PULLS/$PR" -F body=@"$RUNNER_TEMP/body.md" --silent
             else
               echo "::warning::The Kodi pull request's description was not brought up to $VERSION"
             fi
@@ -72,8 +72,9 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           TITLE: ${{ steps.title.outputs.title }}
         run: |
-          PR=$(gh pr list --repo xbmc/repo-plugins --base nexus --head "plugin.video.simplego@nexus" \
-            --author "$OWNER" --state open --json number,title --jq '.[0] | select(.title != env.TITLE) | .number')
+          PULLS=repos/xbmc/repo-plugins/pulls
+          PR=$(gh api "$PULLS?state=open&base=nexus&head=$OWNER:plugin.video.simplego@nexus" \
+            --jq '.[0] | select(.title != env.TITLE) | .number')
           if [ -n "$PR" ]; then
-            gh pr edit "$PR" --repo xbmc/repo-plugins --title "$TITLE"
+            gh api -X PATCH "$PULLS/$PR" -f title="$TITLE" --silent
           fi
