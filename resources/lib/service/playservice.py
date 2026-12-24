@@ -67,6 +67,7 @@ class PlayService:
         self._play_lock = threading.Lock()
         self._sessions = []  # streamsession.Session, newest last
         self._sleeping = None  # the last stopped stream's proxy (see _sleep)
+        self._played = ""  # what Kodi started last (see on_started, _sleep)
         self._stopping = False
         self._monitor = xbmc.Monitor()  # Kodi asking the add-on to stop (see _play_live)
         self._last_restart = 0
@@ -164,6 +165,11 @@ class PlayService:
         with self._play_lock:
             steps("waiting")  # for a channel switch still opening
             client = self._shared_client()
+            if not client.is_logged_in():
+                # A login the plugin just made is in the file only, and its play comes here at once
+                # (see views.play.PlayViews._play), before the service's round notices it.
+                clientfactory.forget_shared_client()
+                client = self._shared_client()
             stream, proxy = start(client, steps)
         # Read the stream's keys while Kodi is still setting up the player.
         proxy.prefetch()
@@ -205,6 +211,7 @@ class PlayService:
         playing = self._playing_file()
         unmark = False
         with self._lock:
+            self._played = playing
             switching = next((s for s in self._sessions if s.switch_began), None)
             if switching:
                 # Our own restart at a key change: the same session plays on.
@@ -230,7 +237,7 @@ class PlayService:
         self._close(old)
 
     def on_stopped(self):
-        """Handle a playback stop: close the sessions that were playing; the last one's proxy sleeps."""
+        """Handle a playback stop: close the sessions that were playing; the last one's proxy sleeps (see _sleep)."""
         # Streams not started yet belong to a playback on its way (a switch stops the old one first);
         # a session switching to another key's part plays on.
         unmark = False
@@ -271,8 +278,11 @@ class PlayService:
         for s in playing:
             s.tick(self._player, now, own=not incoming)
         if playing:
-            # Looked at while it plays: at the stop Kodi is already leaving the full screen.
-            self._full_screen = xbmc.getCondVisibility("VideoPlayer.IsFullscreen")
+            # Looked at while it plays: at the stop Kodi is already leaving the full screen, before our stop
+            # handler runs. The player asked after the screen: still playing then, the screen was read before the stop.
+            full_screen = xbmc.getCondVisibility("VideoPlayer.IsFullscreen")
+            if xbmc.getCondVisibility("Player.HasVideo"):
+                self._full_screen = full_screen
         self._close(expired)
 
     def on_power(self, method):
@@ -314,12 +324,21 @@ class PlayService:
         """Close a stream whose item Kodi may still play again: its proxy stays, to reopen it then.
 
         Back from the background (another HDMI input) Kodi replays the item by its old address,
-        however much later; with that address closed it failed and Kodi crashed.
+        however much later; with that address closed it failed and Kodi crashed. A stream Kodi played
+        through the sleeping proxy (reopened) is closed whole: that proxy's address is the one Kodi
+        plays again, every time it comes back.
         """
         with self._lock:
-            old, self._sleeping = self._sleeping, session.proxy
-        if old is not None:
-            old.stop()
+            sleeping = self._sleeping
+            reopened = sleeping is not None and sleeping.serves(self._played)
+            if not reopened:
+                self._sleeping = session.proxy
+        if reopened:
+            sleeping.relay_anew()
+            self._close([session])
+            return
+        if sleeping is not None:
+            sleeping.stop()
         threading.Thread(target=session.sleep, daemon=True).start()
 
     def _reopen(self, channel_id, media_id, programme):
@@ -386,7 +405,8 @@ def _unmark_playing(full_screen):
 
     :param full_screen: whether the video was on the full screen: back from it, Kodi loads the list again
         itself, and a refresh then ran a second listing alongside its own (seen 2026-11-02: each channel
-        twice, then the subscribed ones missing). Only a list shown beside a playing video is redrawn here.
+        twice, then the subscribed ones missing; with the TV going off, Kodi crashed). Only a list shown
+        beside a playing video is redrawn here.
     """
     home = kodiutil.home()
     if not home.getProperty(quickplay.PLAYING):
