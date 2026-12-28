@@ -92,6 +92,8 @@ class PlayService:
         """Serve the plugin and follow Kodi's player; tell the plugin where (a Home window property); return the service."""
         self._server = localserver.start(self.respond)
         self._player = _Player(self)
+        # The address first, then the mark goes: a play waiting meanwhile reads them the other way round
+        # (see quickplay.wait_for_service).
         kodiutil.home().setProperty(PROPERTY, "%d %s" % (localserver.port(self._server), self._token))
         kodiutil.home().clearProperty(kodienv.SERVICE_STARTING)
         return self

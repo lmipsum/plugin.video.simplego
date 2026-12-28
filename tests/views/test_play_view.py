@@ -169,15 +169,23 @@ def test_a_play_the_service_can_take_now_goes_through_it(play, monkeypatch):
 
 
 def test_kodi_stopping_while_the_service_starts_plays_nothing(play, monkeypatch):
-    import xbmc
-
     from resources.lib.service import quickplay
 
-    monkeypatch.setattr(quickplay, "wait_for_service", lambda: False)
-    monkeypatch.setattr(xbmc.Monitor, "abortRequested", lambda self: True)
+    monkeypatch.setattr(quickplay, "wait_for_service", lambda: None)
     p = play("?action=play&id=C1&media=M1")
     p.do_play()
     assert p.started_streams == [] and [ok for ok, li in p.resolved] == [False]
+
+
+def test_without_a_service_it_plays_here(play, monkeypatch):
+    from resources.lib.service import quickplay
+
+    asked = []
+    monkeypatch.setattr(quickplay, "wait_for_service", lambda: False)
+    monkeypatch.setattr(quickplay, "run", lambda argv, started: asked.append(argv) or True)
+    p = play("?action=play&id=C1&media=M1")
+    p.do_play()
+    assert asked == [] and len(p.started_streams) == 1
 
 
 def test_the_session_is_kept_while_our_stream_plays_then_closed(play, monkeypatch):
