@@ -95,11 +95,11 @@ class PlayViews:
             loginstate.login_changed(client)
         # Through the service now that it can play (after InputStream Helper, a login, the service's start):
         # a stream played here closes with this call, and Kodi coming back to it would find its address gone.
-        if quickplay.wait_for_service():
-            if quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
-                return None
-        elif xbmc.Monitor().abortRequested():
-            return call.end(False)
+        served = quickplay.wait_for_service()
+        if served is None:
+            return call.end(False)  # Kodi stopped the call (Back on its busy dialog, Kodi's exit)
+        if served and quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
+            return None
         stream, proxy = start()
         session = streamsession.Session(client, stream, proxy)
         rolled = time.time()
