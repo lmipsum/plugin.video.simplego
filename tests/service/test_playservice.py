@@ -127,7 +127,7 @@ def test_a_stop_beside_the_channel_list_drops_the_mark_and_redraws_the_list(serv
     from resources.lib.service import quickplay
 
     kodi.CONDITIONS[playservice.LIST_ON_SCREEN] = True
-    kodi.CONDITIONS["Player.HasVideo"] = True
+    kodi.CONDITIONS["Player.HasMedia"] = True
     kodi.PROPERTIES[quickplay.PLAYING] = "c10"
     service._sessions = [Session(10)]
     service.tick()  # as seen while it played: not on the full screen
@@ -142,7 +142,7 @@ def test_a_stop_on_the_full_screen_leaves_the_list_to_kodi(service, kodi):
     # Kodi loads the list itself on the way back: a second listing alongside would be one too many.
     kodi.CONDITIONS[playservice.LIST_ON_SCREEN] = True
     kodi.CONDITIONS["VideoPlayer.IsFullscreen"] = True
-    kodi.CONDITIONS["Player.HasVideo"] = True
+    kodi.CONDITIONS["Player.HasMedia"] = True
     kodi.PROPERTIES[quickplay.PLAYING] = "c10"
     service._sessions = [Session(10)]
     service.tick()
@@ -316,15 +316,34 @@ def test_the_screen_seen_after_the_player_stopped_does_not_count(service, kodi):
     # Kodi leaves the full screen before our stop handler runs: a tick in between sees the list.
     kodi.CONDITIONS[playservice.LIST_ON_SCREEN] = True
     kodi.CONDITIONS["VideoPlayer.IsFullscreen"] = True
-    kodi.CONDITIONS["Player.HasVideo"] = True
+    kodi.CONDITIONS["Player.HasMedia"] = True
     kodi.PROPERTIES[quickplay.PLAYING] = "c10"
     service._sessions = [Session(10)]
     service.tick()
     kodi.CONDITIONS["VideoPlayer.IsFullscreen"] = False
-    kodi.CONDITIONS["Player.HasVideo"] = False
+    kodi.CONDITIONS["Player.HasMedia"] = False
     service.tick()
     service.on_stopped()
     assert LIST_REDRAWN not in kodi.LOG
+
+
+def test_a_radio_stations_stop_redraws_the_list_beside_it(service, kodi):
+    from resources.lib.service import quickplay
+
+    # No video, so not on the full screen: Kodi does not load the list again itself.
+    kodi.CONDITIONS[playservice.LIST_ON_SCREEN] = True
+    kodi.CONDITIONS["Player.HasMedia"] = True
+    kodi.PROPERTIES[quickplay.PLAYING] = "c10"
+    service._sessions = [Session(10)]
+    service.tick()
+    service.on_stopped()
+    assert LIST_REDRAWN in kodi.LOG
+
+
+def test_the_service_start_ends_the_starting_mark(service, kodi):
+    from resources.lib.util import kodienv
+
+    assert kodienv.SERVICE_STARTING not in kodi.PROPERTIES and kodi.PROPERTIES[playservice.PROPERTY]
 
 
 def test_a_channel_list_comes_from_the_service_over_localhost(service, monkeypatch):

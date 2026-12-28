@@ -22,6 +22,7 @@ from resources.lib.service import quickplay
 from resources.lib.service import wakeresume
 from resources.lib.stream import playitem
 from resources.lib.stream import streamsession
+from resources.lib.util import kodienv
 from resources.lib.util import laps
 
 # Home window property with "port token"; only Kodi's own processes can read it.
@@ -92,6 +93,7 @@ class PlayService:
         self._server = localserver.start(self.respond)
         self._player = _Player(self)
         kodiutil.home().setProperty(PROPERTY, "%d %s" % (localserver.port(self._server), self._token))
+        kodiutil.home().clearProperty(kodienv.SERVICE_STARTING)
         return self
 
     def respond(self, request):
@@ -280,8 +282,9 @@ class PlayService:
         if playing:
             # Looked at while it plays: at the stop Kodi is already leaving the full screen, before our stop
             # handler runs. The player asked after the screen: still playing then, the screen was read before the stop.
+            # A radio station plays no video: its screen counts too (see _unmark_playing).
             full_screen = xbmc.getCondVisibility("VideoPlayer.IsFullscreen")
-            if xbmc.getCondVisibility("Player.HasVideo"):
+            if xbmc.getCondVisibility("Player.HasMedia"):
                 self._full_screen = full_screen
         self._close(expired)
 

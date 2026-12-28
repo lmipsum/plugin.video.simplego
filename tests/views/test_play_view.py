@@ -146,6 +146,7 @@ def test_after_the_login_the_service_plays_it_if_it_can(play, monkeypatch):
     from resources.lib.service import quickplay
 
     asked = []
+    monkeypatch.setattr(quickplay, "wait_for_service", lambda: True)
     monkeypatch.setattr(quickplay, "run", lambda argv, started: asked.append(argv[2]) or True)
     monkeypatch.setattr(phonelogin, "wait_for_token", lambda client: "token")
     monkeypatch.setattr(loginstate, "login_changed", lambda client: None)
@@ -154,6 +155,29 @@ def test_after_the_login_the_service_plays_it_if_it_can(play, monkeypatch):
     p.do_play()
     assert ("login", "token") in p.client.calls and p.started_streams == []
     assert len(asked) == 1 and "action=play" in asked[0] and "media=M1" in asked[0]
+
+
+def test_a_play_the_service_can_take_now_goes_through_it(play, monkeypatch):
+    # The first ask found it unable (InputStream Adaptive just enabled, the service still starting).
+    from resources.lib.service import quickplay
+
+    monkeypatch.setattr(quickplay, "wait_for_service", lambda: True)
+    monkeypatch.setattr(quickplay, "run", lambda argv, started: True)
+    p = play("?action=vod&program=P1&title=Film")
+    p.do_vod()
+    assert p.started_streams == []
+
+
+def test_kodi_stopping_while_the_service_starts_plays_nothing(play, monkeypatch):
+    import xbmc
+
+    from resources.lib.service import quickplay
+
+    monkeypatch.setattr(quickplay, "wait_for_service", lambda: False)
+    monkeypatch.setattr(xbmc.Monitor, "abortRequested", lambda self: True)
+    p = play("?action=play&id=C1&media=M1")
+    p.do_play()
+    assert p.started_streams == [] and [ok for ok, li in p.resolved] == [False]
 
 
 def test_the_session_is_kept_while_our_stream_plays_then_closed(play, monkeypatch):
