@@ -33,7 +33,7 @@ def test_a_play_waits_while_the_service_starts(kodi, monkeypatch):
     from resources.lib.service import quickplay
     from resources.lib.util import kodienv
 
-    assert not quickplay.wait_for_service()  # no service running: nothing to wait for
+    assert quickplay.wait_for_service() is False  # no service running: nothing to wait for
     kodi.PROPERTIES[kodienv.SERVICE_STARTING] = "1"
     looks = []
 
@@ -54,4 +54,25 @@ def test_kodi_stopping_ends_the_wait_for_the_service(kodi, monkeypatch):
 
     kodi.PROPERTIES[kodienv.SERVICE_STARTING] = "1"
     monkeypatch.setattr(xbmc.Monitor, "waitForAbort", lambda self, timeout: True)
-    assert not quickplay.wait_for_service()
+    assert quickplay.wait_for_service() is None
+
+
+def test_a_service_ready_between_the_two_reads_is_asked(kodi, monkeypatch):
+    import xbmcgui
+
+    from resources.lib.service import quickplay
+    from resources.lib.util import kodienv
+
+    # The service finishes its start just as the address is first read (empty): its address set, then the mark gone.
+    kodi.PROPERTIES[kodienv.SERVICE_STARTING] = "1"
+    read = xbmcgui.Window.getProperty
+
+    def get_property(self, key):
+        value = read(self, key)
+        if key == quickplay.PROPERTY and not value:
+            kodi.PROPERTIES[quickplay.PROPERTY] = "1 token"
+            kodi.PROPERTIES.pop(kodienv.SERVICE_STARTING, None)
+        return value
+
+    monkeypatch.setattr(xbmcgui.Window, "getProperty", get_property)
+    assert quickplay.wait_for_service() is True

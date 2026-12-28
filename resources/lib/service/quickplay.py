@@ -128,13 +128,22 @@ def ask(path, timeout, **query):
 
 
 def wait_for_service():
-    """Wait while the service starts (see service.py); return whether it serves now, False if it does not run or Kodi stops."""
+    """Wait while the service starts (see service.py).
+
+    :return: True once it serves, False if it does not run, None if Kodi stops the call
+    """
     home = xbmcgui.Window(kodienv.HOME_WINDOW)
+    # Made before the wait: a Monitor learns only of the stops that come after it is made.
     monitor = xbmc.Monitor()
-    while not home.getProperty(PROPERTY):
-        if not home.getProperty(kodienv.SERVICE_STARTING) or monitor.waitForAbort(STARTING_LOOK):
+    while True:
+        # Read before PROPERTY: the service sets PROPERTY first, then clears the mark (see playservice.PlayService.start).
+        starting = home.getProperty(kodienv.SERVICE_STARTING)
+        if home.getProperty(PROPERTY):
+            return True
+        if not starting:
             return False
-    return True
+        if monitor.waitForAbort(STARTING_LOOK):
+            return None
 
 
 def _connect():
