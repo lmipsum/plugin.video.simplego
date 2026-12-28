@@ -25,3 +25,33 @@ def test_an_on_demand_titles_play_goes_to_the_service_with_kodis_answer():
     assert quickplay._request({"action": "play", "id": "C1", "stream": "M"}, argv) == ("/play", {"id": "C1", "media": "M"})
     assert quickplay._request({"action": "play", "id": "C1"}, argv) is None
     assert quickplay._request({"action": "channels"}, argv) is None
+
+
+def test_a_play_waits_while_the_service_starts(kodi, monkeypatch):
+    import xbmc
+
+    from resources.lib.service import quickplay
+    from resources.lib.util import kodienv
+
+    assert not quickplay.wait_for_service()  # no service running: nothing to wait for
+    kodi.PROPERTIES[kodienv.SERVICE_STARTING] = "1"
+    looks = []
+
+    def look(self, timeout):
+        looks.append(timeout)
+        kodi.PROPERTIES[quickplay.PROPERTY] = "1 token"  # its play service serves now
+        return False
+
+    monkeypatch.setattr(xbmc.Monitor, "waitForAbort", look)
+    assert quickplay.wait_for_service() and looks == [quickplay.STARTING_LOOK]
+
+
+def test_kodi_stopping_ends_the_wait_for_the_service(kodi, monkeypatch):
+    import xbmc
+
+    from resources.lib.service import quickplay
+    from resources.lib.util import kodienv
+
+    kodi.PROPERTIES[kodienv.SERVICE_STARTING] = "1"
+    monkeypatch.setattr(xbmc.Monitor, "waitForAbort", lambda self, timeout: True)
+    assert not quickplay.wait_for_service()
