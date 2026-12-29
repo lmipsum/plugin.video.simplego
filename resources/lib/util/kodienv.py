@@ -5,6 +5,8 @@ import xbmc
 ADDON_ID = "plugin.video.simplego"
 # Kodi's Home window: its properties are shared by all of the add-on's processes.
 HOME_WINDOW = 10000
+# Home window property: the service is starting, the play service not serving yet (see service.py, quickplay.wait_for_service).
+SERVICE_STARTING = "%s.playservice.starting" % ADDON_ID
 
 
 def android():
