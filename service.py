@@ -1,10 +1,20 @@
 """Run the add-on's background service."""
 
-from resources.lib.tv import fileserver
+import xbmcgui
 
-# First, before the service's other imports: IPTV Simple is reading the playlist already (see fileserver).
-files = fileserver.start()
+from resources.lib.util import kodienv
 
-from resources.lib.service import background  # noqa: E402 - after the file server, see above
+# Marked first: a play asked while the service starts waits for it (see quickplay.wait_for_service).
+home = xbmcgui.Window(kodienv.HOME_WINDOW)
+home.setProperty(kodienv.SERVICE_STARTING, "1")
+try:
+    from resources.lib.tv import fileserver
 
-background.run(files)
+    # Before the service's other imports: IPTV Simple is reading the playlist already (see fileserver).
+    files = fileserver.start()
+
+    from resources.lib.service import background
+
+    background.run(files)
+finally:
+    home.clearProperty(kodienv.SERVICE_STARTING)

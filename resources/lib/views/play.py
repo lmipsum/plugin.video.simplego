@@ -93,10 +93,13 @@ class PlayViews:
                 return call.end(False)
             client.login_with_refresh_token(token)
             loginstate.login_changed(client)
-            # Now through the service, which reads the new login (see service.playservice.PlayService._keep):
-            # a stream played here closes with this call, and Kodi coming back to it would find its address gone.
-            if quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
-                return None
+        # Through the service now that it can play (after InputStream Helper, a login, the service's start):
+        # a stream played here closes with this call, and Kodi coming back to it would find its address gone.
+        served = quickplay.wait_for_service()
+        if served is None:
+            return call.end(False)  # Kodi stopped the call (Back on its busy dialog, Kodi's exit)
+        if served and quickplay.run([call.base, str(call.handle), "?" + urlencode(params)], call.started):
+            return None
         stream, proxy = start()
         session = streamsession.Session(client, stream, proxy)
         rolled = time.time()
