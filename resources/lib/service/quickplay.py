@@ -28,6 +28,8 @@ ACTIONS = ("play", "vod", "trailer")
 # An on-demand title's play address, as the service takes it (see streamsession.open_title).
 TITLE_PARAMS = ("program", "title", "then", "station", "start")
 CONNECT_TIMEOUT = 5
+# How often a play waiting for the service's start looks again, in seconds (see wait_for_service).
+STARTING_LOOK = 0.1
 ANSWER_TIMEOUT = 600
 
 
@@ -123,6 +125,25 @@ def ask(path, timeout, **query):
         return _get(service, path, query, timeout)
     except (OSError, ValueError):
         return None
+
+
+def wait_for_service():
+    """Wait while the service starts (see service.py).
+
+    :return: True once it serves, False if it does not run, None if Kodi stops the call
+    """
+    home = xbmcgui.Window(kodienv.HOME_WINDOW)
+    # Made before the wait: a Monitor learns only of the stops that come after it is made.
+    monitor = xbmc.Monitor()
+    while True:
+        # Read before PROPERTY: the service sets PROPERTY first, then clears the mark (see playservice.PlayService.start).
+        starting = home.getProperty(kodienv.SERVICE_STARTING)
+        if home.getProperty(PROPERTY):
+            return True
+        if not starting:
+            return False
+        if monitor.waitForAbort(STARTING_LOOK):
+            return None
 
 
 def _connect():
